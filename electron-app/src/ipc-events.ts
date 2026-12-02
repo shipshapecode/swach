@@ -38,10 +38,6 @@ function setupEventHandlers(
     return fs.readFileSync(backupPath, { encoding: 'utf8' });
   });
 
-  ipcMain.handle('getPlatform', () => {
-    return process.platform;
-  });
-
   ipcMain.handle('getStoreValue', (_event, key: string) => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return store.get(key);

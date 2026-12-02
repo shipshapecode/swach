@@ -121,7 +121,6 @@ export default class KulerComponent extends Component<KulerSignature> {
   _debouncedColorChange!: (color: iro.Color | string) => void;
   colorPicker!: iro.ColorPicker;
   harmonies = ['analogous', 'monochromatic', 'tetrad', 'triad'] as const;
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
 
   @tracked baseColor;
   @tracked colors = [];
@@ -136,28 +135,6 @@ export default class KulerComponent extends Component<KulerSignature> {
     this.baseColor = this.args.baseColor;
     void this.baseColorChanged().then(() => {
       this._setupColorWheel();
-
-      if (typeof window !== 'undefined' && window.electronAPI) {
-        const { ipcRenderer } = window.electronAPI;
-
-        this.ipcRenderer = ipcRenderer;
-
-        this.ipcRenderer.on('selectKulerColor', (colorIndex: number) => {
-          this.setSelectedIroColor(colorIndex);
-        });
-
-        this.ipcRenderer.on(
-          'updateKulerColor',
-          // eslint-disable-next-line @typescript-eslint/no-misused-promises
-          async (color: string | iro.Color) => {
-            await this._onColorChange(color);
-            this.colorPicker.setColors(
-              this.selectedPalette.colors.map((c) => c.hex),
-              this.selectedPalette.selectedColorIndex
-            );
-          }
-        );
-      }
     });
   }
 
@@ -167,11 +144,6 @@ export default class KulerComponent extends Component<KulerSignature> {
     this._destroyLeftoverPalettes();
     this.colorPicker.off('color:change', this._debouncedColorChange);
     this.colorPicker.off('color:setActive', this._onColorSetActive);
-
-    if (this.ipcRenderer) {
-      this.ipcRenderer.removeAllListeners('selectKulerColor');
-      this.ipcRenderer.removeAllListeners('updateKulerColor');
-    }
   }
 
   @action

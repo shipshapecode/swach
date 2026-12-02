@@ -1,5 +1,4 @@
 import { on } from '@ember/modifier';
-import type Owner from '@ember/owner';
 import { service } from '@ember/service';
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
@@ -15,6 +14,7 @@ import type { InitializedRecord } from '@orbit/records';
 import IDBExportImport from 'indexeddb-export-import';
 
 import ChevronLeft from '../icons/chevron-left.svg?unsafe-inline';
+import type PlatformService from '../services/platform.ts';
 import type { SettingsStorage } from '../storages/settings.ts';
 import { getDBOpenRequest } from '../utils/get-db-open-request.ts';
 import LoadingButton from './loading-button.gts';
@@ -88,27 +88,16 @@ export default class SettingsData extends Component {
   @orbit declare store: Store;
 
   @service flashMessages!: FlashMessageService;
+  @service declare platform: PlatformService;
 
   @storageFor('settings') settings!: SettingsStorage;
-
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
 
   colorFormats = ['hex', 'hsl', 'rgba'] as const;
   @tracked isExporting = false;
   @tracked isImporting = false;
 
-  constructor(owner: Owner, args: Record<string, unknown>) {
-    super(owner, args);
-
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-    }
-  }
-
   exportIndexedDB = () => {
-    if (this.ipcRenderer) {
+    if (this.platform.isNative) {
       this.isExporting = true;
 
       const DBOpenRequest = getDBOpenRequest();
@@ -124,7 +113,7 @@ export default class SettingsData extends Component {
 
               console.error(err);
             } else {
-              this.ipcRenderer.send('exportData', jsonString);
+              this.platform.exportData(jsonString);
               this.flashMessages.success(
                 'Export saved to downloads directory.'
               );
@@ -139,11 +128,9 @@ export default class SettingsData extends Component {
   };
 
   importIndexedDB = async () => {
-    if (this.ipcRenderer) {
+    if (this.platform.isNative) {
       this.isImporting = true;
-      const jsonString = (await this.ipcRenderer.invoke(
-        'importData'
-      )) as string;
+      const jsonString = await this.platform.importData();
 
       if (jsonString) {
         const DBOpenRequest = getDBOpenRequest();

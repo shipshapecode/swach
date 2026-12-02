@@ -1,6 +1,8 @@
 import { click, currentURL, visit } from '@ember/test-helpers';
 import { module, test } from 'qunit';
 
+import { isNativeApp, nativeOs } from 'Swach/services/platform';
+
 import { resetStorage } from '../helpers';
 import { setupApplicationTest } from '../helpers/index';
 
@@ -37,8 +39,7 @@ module('Acceptance | settings', function (hooks) {
     assert.strictEqual(theme, 'light');
   });
 
-  // Ember specific tests
-  if (!(typeof window !== 'undefined' && window.electronAPI)) {
+  if (!isNativeApp) {
     test('ember - has six inputs', async function (assert) {
       await visit('/settings');
 
@@ -46,29 +47,20 @@ module('Acceptance | settings', function (hooks) {
     });
   }
 
-  // Electron specific tests
-  if (typeof window !== 'undefined' && window.electronAPI) {
-    if (window.electronAPI.platform === 'darwin') {
+  if (isNativeApp) {
+    if (nativeOs === 'darwin') {
       test('electron:darwin - has seven inputs', async function (assert) {
         await visit('/settings');
         assert.dom('[data-test-settings-menu] input').exists({ count: 7 });
       });
     }
 
-    if (window.electronAPI.platform === 'linux') {
+    if (nativeOs === 'linux') {
       test('electron:linux - has six inputs', async function (assert) {
         await visit('/settings');
         assert.dom('[data-test-settings-menu] input').exists({ count: 6 });
       });
     }
-
-    // TODO: Figure out number of inputs on windows
-    // if (window.electronAPI.platform === 'win32') {
-    //   test('electron:win32 - has seven inputs', async function (assert) {
-    //     await visit('/settings');
-    //     assert.dom('[data-test-settings-menu] input').exists({ count: 7 });
-    //   });
-    // }
 
     test('electron - start on startup is not checked by default', async function (assert) {
       await visit('/settings');

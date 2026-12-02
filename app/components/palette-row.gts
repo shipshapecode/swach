@@ -32,6 +32,7 @@ import SlashHeart from '../icons/slash-heart.svg?unsafe-inline';
 import Trash from '../icons/trash.svg?unsafe-inline';
 import Unlock from '../icons/unlock.svg?unsafe-inline';
 import type ColorUtils from '../services/color-utils.ts';
+import type PlatformService from '../services/platform.ts';
 import type UndoManager from '../services/undo-manager.ts';
 import OptionsMenu from './options-menu.gts';
 
@@ -256,10 +257,9 @@ export default class PaletteRowComponent extends Component<PaletteRowSignature> 
 
   @service declare colorUtils: ColorUtils;
   @service declare dragSort: DragSortService<ColorModel>;
+  @service declare platform: PlatformService;
   @service declare router: Router;
   @service declare undoManager: UndoManager;
-
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
 
   menuItems: (MenuOption | FavoriteOption | LockOption)[] | null = null;
   fade = fade;
@@ -268,12 +268,6 @@ export default class PaletteRowComponent extends Component<PaletteRowSignature> 
 
   constructor(owner: Owner, args: PaletteRowSignature['Args']) {
     super(owner, args);
-
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-    }
 
     this.menuItems = [
       new MenuOption(
@@ -423,9 +417,7 @@ export default class PaletteRowComponent extends Component<PaletteRowSignature> 
         JSON.stringify({ name, colors: urlColors })
       )}`;
 
-      if (typeof window !== 'undefined' && window.electronAPI) {
-        void this.ipcRenderer.invoke('open-external', url);
-      }
+      this.platform.openExternal(url);
     }
   };
 

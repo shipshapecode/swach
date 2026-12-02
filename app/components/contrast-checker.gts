@@ -3,6 +3,7 @@ import { on } from '@ember/modifier';
 import { action } from '@ember/object';
 import type Owner from '@ember/owner';
 import didInsert from '@ember/render-modifiers/modifiers/did-insert';
+import { service } from '@ember/service';
 import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 
@@ -12,6 +13,7 @@ import { hex, score } from 'wcag-contrast';
 
 import htmlSafe from '../helpers/html-safe.ts';
 import Drop from '../icons/drop.svg?unsafe-inline';
+import type PlatformService from '../services/platform.ts';
 
 interface ContrastCheckerSignature {
   Element: HTMLDivElement;
@@ -142,12 +144,13 @@ export default class ContrastChecker extends Component<ContrastCheckerSignature>
       </div>
     </div>
   </template>
+  @service declare platform: PlatformService;
+
   @tracked backgroundColor = '#ffffff';
   @tracked foregroundColor = '#000000';
 
   declare bgPickr: iro.ColorPicker;
   declare fgPickr: iro.ColorPicker;
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
   declare onBgChange: (color?: iro.Color) => void;
   declare onFgChange: (color?: iro.Color) => void;
 
@@ -159,31 +162,24 @@ export default class ContrastChecker extends Component<ContrastCheckerSignature>
     return score(this.wcagScore);
   }
 
+  #unsubscribers: (() => void)[];
+
   constructor(owner: Owner, args: object) {
     super(owner, args);
 
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-
-      this.ipcRenderer.on('pickContrastBgColor', (color: IroColorValue) => {
+    this.#unsubscribers = [
+      this.platform.on('pickContrastBgColor', (color) => {
         this.setBgColor(color);
-      });
-
-      this.ipcRenderer.on('pickContrastFgColor', (color: IroColorValue) => {
+      }),
+      this.platform.on('pickContrastFgColor', (color) => {
         this.setFgColor(color);
-      });
-    }
+      }),
+    ];
   }
 
   willDestroy() {
     super.willDestroy();
-
-    if (this.ipcRenderer) {
-      this.ipcRenderer.removeAllListeners('pickContrastBgColor');
-      this.ipcRenderer.removeAllListeners('pickContrastFgColor');
-    }
+    this.#unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
   @action
@@ -259,12 +255,12 @@ export default class ContrastChecker extends Component<ContrastCheckerSignature>
 
   @action
   launchContrastBgPicker() {
-    this.ipcRenderer.send('launchContrastBgPicker');
+    this.platform.launchPicker('contrastBg');
   }
 
   @action
   launchContrastFgPicker() {
-    this.ipcRenderer.send('launchContrastFgPicker');
+    this.platform.launchPicker('contrastFg');
   }
 
   @action

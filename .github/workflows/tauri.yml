@@ -1,0 +1,54 @@
+name: Tauri
+
+on:
+  push:
+    branches:
+      - main
+  pull_request: {}
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.04 is the oldest supported glibc and WebKitGTK 4.1 we ship against.
+        os: [macos-latest, ubuntu-22.04, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - name: Install Rust
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+        working-directory: src-tauri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libclang-dev
+      - run: pnpm install
+      - name: Lint Rust
+        working-directory: src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --features test-harness -- -D warnings
+      - name: Rust unit tests
+        working-directory: src-tauri
+        run: cargo test
+      - name: Test in the Tauri webview
+        if: runner.os != 'Linux'
+        run: pnpm test:tauri
+      - name: Test in the Tauri webview
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum pnpm test:tauri

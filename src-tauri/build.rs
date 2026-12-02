@@ -1,0 +1,21 @@
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "app_version",
+            "check_for_updates",
+            "copy_to_clipboard",
+            "export_data",
+            "import_data",
+            "launch_picker",
+            "open_external",
+            "os_theme",
+            "picker_input",
+            "quit",
+            "set_auto_start",
+            "set_show_dock_icon",
+            "show_dock_icon",
+            "take_migration",
+        ]),
+    ))
+    .expect("failed to run tauri-build");
+}

@@ -1,5 +1,9 @@
 import Service from '@ember/service';
 
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+export type NativeOs = 'darwin' | 'linux' | 'win32';
 export type OsTheme = 'light' | 'dark';
 export type PickerTarget = 'global' | 'contrastBg' | 'contrastFg';
 
@@ -13,16 +17,126 @@ interface NativeEvents {
   undoRedo: [type: 'undo' | 'redo'];
 }
 
-const pickerChannels: Record<PickerTarget, string> = {
-  global: 'launchPicker',
-  contrastBg: 'launchContrastBgPicker',
-  contrastFg: 'launchContrastFgPicker',
+interface NativeCommands {
+  app_version: { args: void; returns: string };
+  check_for_updates: { args: void; returns: void };
+  copy_to_clipboard: { args: { text: string }; returns: void };
+  export_data: { args: { json: string }; returns: void };
+  import_data: { args: void; returns: string | null };
+  launch_picker: { args: { target: PickerTarget }; returns: void };
+  open_external: { args: { url: string }; returns: void };
+  os_theme: { args: void; returns: OsTheme };
+  quit: { args: void; returns: void };
+  set_auto_start: { args: { enabled: boolean }; returns: void };
+  set_show_dock_icon: { args: { show: boolean }; returns: void };
+  show_dock_icon: { args: void; returns: boolean };
+  take_migration: { args: void; returns: string | null };
+}
+
+type Command = keyof NativeCommands;
+
+interface NativeBridge {
+  os: NativeOs;
+  call<C extends Command>(
+    command: C,
+    args: NativeCommands[C]['args']
+  ): Promise<NativeCommands[C]['returns']>;
+  listen(event: string, handler: (payload: unknown) => void): () => void;
+}
+
+const tauriBridge = (os: NativeOs): NativeBridge => ({
+  os,
+  call: (command, args) => invoke(command, args ?? {}),
+  listen(event, handler) {
+    let stopped = false;
+    let unlisten: (() => void) | undefined;
+
+    void listen(event, ({ payload }) => handler(payload)).then((stop) => {
+      if (stopped) stop();
+      else unlisten = stop;
+    });
+
+    return () => {
+      stopped = true;
+      unlisten?.();
+    };
+  },
+});
+
+/** `null` marks a command the Electron app has no equivalent for. */
+type ElectronMessage = [channel: string, ...args: unknown[]] | null;
+
+const electronMessages: {
+  [C in Command]: (args: NativeCommands[C]['args']) => ElectronMessage;
+} = {
+  app_version: () => ['getAppVersion'],
+  check_for_updates: () => ['checkForUpdates'],
+  copy_to_clipboard: ({ text }) => ['copyColorToClipboard', text],
+  export_data: ({ json }) => ['exportData', json],
+  import_data: () => ['importData'],
+  launch_picker: ({ target }) => [
+    {
+      global: 'launchPicker',
+      contrastBg: 'launchContrastBgPicker',
+      contrastFg: 'launchContrastFgPicker',
+    }[target],
+  ],
+  open_external: ({ url }) => ['open-external', url],
+  os_theme: () => ['getShouldUseDarkColors'],
+  quit: () => ['exitApp'],
+  set_auto_start: ({ enabled }) => ['enableDisableAutoStart', enabled],
+  set_show_dock_icon: ({ show }) => ['setShowDockIcon', show],
+  show_dock_icon: () => ['getStoreValue', 'showDockIcon'],
+  take_migration: () => null,
 };
 
-const bridge = typeof window === 'undefined' ? undefined : window.electronAPI;
+const electronReplies = new Set<Command>([
+  'app_version',
+  'import_data',
+  'open_external',
+  'os_theme',
+  'show_dock_icon',
+]);
+
+const electronBridge = (
+  api: NonNullable<Window['electronAPI']>
+): NativeBridge => ({
+  os: api.platform,
+  call<C extends Command>(command: C, args: NativeCommands[C]['args']) {
+    const message = electronMessages[command](args);
+
+    if (!message) {
+      return Promise.resolve(null) as Promise<NativeCommands[C]['returns']>;
+    }
+
+    const [channel, ...rest] = message;
+
+    if (electronReplies.has(command)) {
+      return api.ipcRenderer.invoke(channel, ...rest) as Promise<
+        NativeCommands[C]['returns']
+      >;
+    }
+
+    api.ipcRenderer.send(channel, ...rest);
+    return Promise.resolve() as Promise<NativeCommands[C]['returns']>;
+  },
+  listen(event, handler) {
+    const subscription = api.ipcRenderer.on(event, handler);
+    return () => api.ipcRenderer.off(event, subscription);
+  },
+});
+
+function detectBridge(): NativeBridge | undefined {
+  if (typeof window === 'undefined') return undefined;
+  if (window.__SWACH_NATIVE__) return tauriBridge(window.__SWACH_NATIVE__.os);
+  if (window.electronAPI) return electronBridge(window.electronAPI);
+  return undefined;
+}
+
+const bridge = detectBridge();
 
 export const isNativeApp = bridge !== undefined;
-export const nativeOs = bridge?.platform;
+export const nativeOs = bridge?.os;
 
 export default class PlatformService extends Service {
   readonly isNative = isNativeApp;
@@ -34,67 +148,88 @@ export default class PlatformService extends Service {
   ): () => void {
     if (!bridge) return () => {};
 
-    const subscription = bridge.ipcRenderer.on(
-      event,
-      handler as (...args: unknown[]) => void
-    );
-
-    return () => bridge.ipcRenderer.off(event, subscription);
+    return bridge.listen(event, (payload) => {
+      const args = (payload === undefined || payload === null
+        ? []
+        : [payload]) as unknown as NativeEvents[E];
+      handler(...args);
+    });
   }
 
   checkForUpdates(): void {
-    bridge?.ipcRenderer.send('checkForUpdates');
+    this.#fire('check_for_updates', undefined);
   }
 
   copyToClipboard(text: string): void {
-    bridge?.ipcRenderer.send('copyColorToClipboard', text);
+    this.#fire('copy_to_clipboard', { text });
   }
 
   exportData(json: string): void {
-    bridge?.ipcRenderer.send('exportData', json);
+    this.#fire('export_data', { json });
   }
 
   getAppVersion(): Promise<string> {
-    return this.#invoke('getAppVersion');
+    return this.#call('app_version', undefined);
   }
 
   getOsTheme(): Promise<OsTheme> {
-    return this.#invoke('getShouldUseDarkColors');
+    return this.#call('os_theme', undefined);
   }
 
   getShowDockIcon(): Promise<boolean> {
-    return this.#invoke('getStoreValue', 'showDockIcon');
+    return this.#call('show_dock_icon', undefined);
   }
 
   importData(): Promise<string | null> {
-    return this.#invoke('importData');
+    return this.#call('import_data', undefined);
   }
 
   launchPicker(target: PickerTarget = 'global'): void {
-    bridge?.ipcRenderer.send(pickerChannels[target]);
+    this.#fire('launch_picker', { target });
   }
 
   openExternal(url: string): void {
-    void bridge?.ipcRenderer.invoke('open-external', url);
+    this.#fire('open_external', { url });
   }
 
   quit(): void {
-    bridge?.ipcRenderer.send('exitApp');
+    this.#fire('quit', undefined);
   }
 
   setAutoStart(enabled: boolean): void {
-    bridge?.ipcRenderer.send('enableDisableAutoStart', enabled);
+    this.#fire('set_auto_start', { enabled });
   }
 
   setShowDockIcon(show: boolean): void {
-    bridge?.ipcRenderer.send('setShowDockIcon', show);
+    this.#fire('set_show_dock_icon', { show });
   }
 
-  #invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
+  /**
+   * The data the last Electron release exported for this app, the first time
+   * it is asked for, as `{ indexedDB, localStorage }` JSON.
+   */
+  takeMigration(): Promise<string | null> {
+    if (!bridge) return Promise.resolve(null);
+
+    return bridge.call('take_migration', undefined);
+  }
+
+  #call<C extends Command>(
+    command: C,
+    args: NativeCommands[C]['args']
+  ): Promise<NativeCommands[C]['returns']> {
     if (!bridge) {
-      return Promise.reject(new Error(`${channel} requires the native app`));
+      return Promise.reject(new Error(`${command} requires the native app`));
     }
 
-    return bridge.ipcRenderer.invoke(channel, ...args) as Promise<T>;
+    return bridge.call(command, args);
+  }
+
+  #fire<C extends Command>(command: C, args: NativeCommands[C]['args']): void {
+    if (!bridge) return;
+
+    bridge.call(command, args).catch((error: unknown) => {
+      console.error(`[platform] ${command} failed`, error);
+    });
   }
 }

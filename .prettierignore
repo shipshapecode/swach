@@ -4,6 +4,8 @@
 # compiled output
 /dist/
 /electron-app/dist/
+/src-tauri/gen/
+/src-tauri/target/
 
 # misc
 /coverage/

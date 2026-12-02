@@ -1,0 +1,48 @@
+import { visit } from '@ember/test-helpers';
+import { module, test } from 'qunit';
+import sinon from 'sinon';
+
+import type DataService from 'Swach/services/data';
+import type PlatformService from 'Swach/services/platform';
+
+import { resetStorage } from '../helpers';
+import { setupApplicationTest } from '../helpers/index';
+
+module('Acceptance | electron migration', function (hooks) {
+  setupApplicationTest(hooks);
+  resetStorage(hooks);
+
+  test('restores the settings and data the Electron app exported', async function (assert) {
+    const platform = this.owner.lookup('service:platform') as PlatformService;
+    const data = this.owner.lookup('service:data') as DataService;
+    const exported = '{"color":[],"palette":[]}';
+
+    sinon.stub(platform, 'takeMigration').resolves(
+      JSON.stringify({
+        indexedDB: exported,
+        localStorage: {
+          'storage:settings': JSON.stringify({ userTheme: 'dark' }),
+        },
+      })
+    );
+    const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+
+    await visit('/settings');
+
+    assert.true(restoreBackup.calledOnceWithExactly(exported));
+    assert.dom('[data-test-settings-select-theme="dark"]').isChecked();
+  });
+
+  test('boots normally when there is nothing to migrate', async function (assert) {
+    const platform = this.owner.lookup('service:platform') as PlatformService;
+    const data = this.owner.lookup('service:data') as DataService;
+
+    sinon.stub(platform, 'takeMigration').resolves(null);
+    const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+
+    await visit('/settings');
+
+    assert.false(restoreBackup.called);
+    assert.dom('[data-test-settings-menu]').exists();
+  });
+});

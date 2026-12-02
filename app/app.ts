@@ -11,7 +11,7 @@ import {
   macroCondition,
 } from '@embroider/macros';
 import compatModules from '@embroider/virtual/compat-modules';
-import { init } from '@sentry/electron/renderer';
+import { init as electronInit } from '@sentry/electron/renderer';
 import config from 'Swach/config/environment';
 
 import './styles/all.css';
@@ -25,14 +25,17 @@ if (macroCondition(isDevelopingApp())) {
 }
 
 if (macroCondition(!isTesting())) {
-  init(
-    {
-      dsn: 'https://6974b46329f24dc1b9fca4507c65e942@o361681.ingest.us.sentry.io/3956140',
-      environment: config.environment,
-      release: `v${pkg.version}`,
-    },
-    emberInit
-  );
+  const sentryOptions = {
+    dsn: 'https://6974b46329f24dc1b9fca4507c65e942@o361681.ingest.us.sentry.io/3956140',
+    environment: config.environment,
+    release: `v${pkg.version}`,
+  };
+
+  if (window.electronAPI) {
+    electronInit(sentryOptions, emberInit);
+  } else {
+    emberInit(sentryOptions);
+  }
 }
 
 export default class App extends Application {

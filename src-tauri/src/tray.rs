@@ -140,8 +140,10 @@ fn linux_icon() -> tauri::Result<ksni::Icon> {
     // StatusNotifierItem pixmaps are ARGB32 in network byte order.
     let data = image
         .rgba()
-        .chunks_exact(4)
-        .flat_map(|px| [px[3], px[0], px[1], px[2]])
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[r, g, b, a]| [a, r, g, b])
         .collect();
 
     Ok(ksni::Icon {

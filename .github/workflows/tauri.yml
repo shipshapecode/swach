@@ -14,8 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 22.04 is the oldest supported glibc and WebKitGTK 4.1 we ship against.
-        os: [macos-latest, ubuntu-22.04, windows-latest]
+        # Matches the Electron Linux builds. 22.04 needs hue-hunter's pipewire
+        # bindings to accept its older pipewire 0.3.48 headers.
+        os: [macos-latest, ubuntu-24.04, windows-latest]
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4

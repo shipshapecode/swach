@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+#[cfg(target_os = "macos")]
 mod app_menu;
 mod commands;
 mod events;

@@ -20,6 +20,7 @@ const BLUR_CLICK_WINDOW: Duration = Duration::from_millis(300);
 #[derive(Clone, Copy, Debug)]
 pub enum Anchor {
     /// The tray icon's bounds, when the platform reports them.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Tray(PhysicalRect<f64, f64>),
     /// A point inside the tray icon, as StatusNotifierItem hosts report it.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -131,7 +132,15 @@ pub fn become_standalone(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.set_decorations(true);
         let _ = window.set_skip_taskbar(false);
-        let _ = window.center();
+        if let Some(monitor) = app.primary_monitor().ok().flatten() {
+            let area = *monitor.work_area();
+            let size = physical_size(&monitor);
+            let centered = PhysicalPosition::new(
+                area.position.x + (area.size.width.saturating_sub(size.width) / 2) as i32,
+                area.position.y + (area.size.height.saturating_sub(size.height) / 2) as i32,
+            );
+            let _ = window.set_position(centered);
+        }
     }
 }
 
@@ -169,7 +178,7 @@ pub fn show(app: &AppHandle, anchor: Anchor) {
         .standalone
         .load(Ordering::SeqCst)
     {
-        if let Some(position) = placement(app, &window, anchor) {
+        if let Some(position) = placement(app, anchor) {
             let _ = window.set_position(position);
         }
     }
@@ -185,11 +194,7 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
-fn placement(
-    app: &AppHandle,
-    window: &WebviewWindow,
-    anchor: Anchor,
-) -> Option<PhysicalPosition<i32>> {
+fn placement(app: &AppHandle, anchor: Anchor) -> Option<PhysicalPosition<i32>> {
     let point = |position| PhysicalRect {
         position,
         size: PhysicalSize::new(0.0, 0.0),
@@ -214,11 +219,17 @@ fn placement(
         .flatten()
         .or_else(|| app.primary_monitor().ok().flatten())?;
 
-    Some(place(
-        anchor,
-        *monitor.work_area(),
-        window.outer_size().ok()?,
-    ))
+    Some(place(anchor, *monitor.work_area(), physical_size(&monitor)))
+}
+
+/// The popover's size on `monitor`. Linux reports a zero size for a window
+/// that has never been shown, so it comes from the fixed logical size.
+fn physical_size(monitor: &tauri::Monitor) -> PhysicalSize<u32> {
+    let scale = monitor.scale_factor();
+    PhysicalSize::new(
+        (WIDTH * scale).round() as u32,
+        (HEIGHT * scale).round() as u32,
+    )
 }
 
 /// Centers a window of `size` on the anchor, below it when the anchor is in

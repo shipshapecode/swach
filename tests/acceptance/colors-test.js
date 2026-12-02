@@ -8,6 +8,8 @@ import {
 import { animationsSettled } from 'ember-animated/test-support';
 import { module, test } from 'qunit';
 
+import { isNativeApp } from 'Swach/services/platform';
+
 import { resetStorage, waitForAll } from '../helpers';
 import { setupApplicationTest } from '../helpers/index';
 
@@ -119,8 +121,7 @@ module('Acceptance | colors', function (hooks) {
     assert.strictEqual(currentURL(), '/kuler?colorId=black');
   });
 
-  // Ember specific tests
-  if (!(typeof window !== 'undefined' && window.electronAPI)) {
+  if (!isNativeApp) {
     test('ember - deleting colors', async function (assert) {
       await visit('/colors?paletteId=color-history-123');
 
@@ -161,33 +162,5 @@ module('Acceptance | colors', function (hooks) {
 
       assert.dom('[data-test-color]').exists({ count: 3 });
     });
-  }
-
-  // Electron specific tests
-  if (typeof window !== 'undefined' && window.electronAPI) {
-    // TODO: We need a way to manually trigger undo and redo in Electron
-    // const { ipcRenderer } = requireNode('electron');
-    // test('electron - deleting colors', async function (assert) {
-    //   await visit('/colors?paletteId=color-history-123');
-    //   assert.dom('[data-test-color]').exists({ count: 4 });
-    //   await triggerEvent(
-    //     '[data-test-color="Black"] [data-test-color-row-menu]',
-    //     'mouseenter'
-    //   );
-    //   await animationsSettled();
-    //   // Click twice to confirm
-    //   await click('[data-test-color="Black"] [data-test-delete-color]');
-    //   await click('[data-test-color="Black"] [data-test-delete-color]');
-    //   await waitForAll();
-    //   assert.dom('[data-test-color]').exists({ count: 3 });
-    //   // undo
-    //   await ipcRenderer.sendSync('undoRedo', 'undo');
-    //   await waitForAll();
-    //   assert.dom('[data-test-color]').exists({ count: 4 });
-    //   // redo
-    //   await ipcRenderer.sendSync('undoRedo', 'redo');
-    //   await waitForAll();
-    //   assert.dom('[data-test-color]').exists({ count: 3 });
-    // });
   }
 });

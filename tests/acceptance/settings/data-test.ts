@@ -3,6 +3,7 @@ import { module, test } from 'qunit';
 import sinon from 'sinon';
 
 import IDBExportImport from 'indexeddb-export-import';
+import { isNativeApp } from 'Swach/services/platform';
 
 import { resetStorage, waitForAll } from '../../helpers';
 import { setupApplicationTest } from '../../helpers/index';
@@ -38,8 +39,7 @@ module('Acceptance | settings/data', function (hooks) {
       .hasText('hsl');
   });
 
-  // Electron specific tests
-  if (typeof window !== 'undefined' && window.electronAPI) {
+  if (isNativeApp) {
     test('electron - export triggers success message', async function (assert) {
       await visit('/settings/data');
 

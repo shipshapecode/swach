@@ -13,6 +13,8 @@ import { module, test } from 'qunit';
 
 import { move, sort } from 'ember-drag-sort/utils/trigger';
 
+import { isNativeApp } from 'Swach/services/platform';
+
 import { resetStorage, waitForAll } from '../helpers';
 import { setupApplicationTest } from '../helpers/index';
 
@@ -450,8 +452,7 @@ module('Acceptance | palettes', function (hooks) {
       .exists({ count: 0 });
   });
 
-  // Ember specific tests
-  if (!(typeof window !== 'undefined' && window.electronAPI)) {
+  if (!isNativeApp) {
     test('creating palettes and undo / redo', async function (assert) {
       await visit('/palettes');
 

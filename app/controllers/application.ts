@@ -14,6 +14,7 @@ import type { SelectedColorModel } from '../components/rgb-input.gts';
 import type ColorModel from '../data-models/color.ts';
 import type ColorUtils from '../services/color-utils.ts';
 import type DataService from '../services/data.ts';
+import type PlatformService from '../services/platform.ts';
 import type Session from '../services/session.ts';
 import type UndoManager from '../services/undo-manager.ts';
 import type { SettingsStorage, themes } from '../storages/settings.ts';
@@ -24,6 +25,7 @@ export default class ApplicationController extends Controller {
 
   @service declare colorUtils: ColorUtils;
   @service declare data: DataService;
+  @service declare platform: PlatformService;
   @service flashMessages!: FlashMessageService;
   @service declare router: Router;
   @service declare session: Session;
@@ -31,7 +33,7 @@ export default class ApplicationController extends Controller {
 
   @storageFor('settings') settings!: SettingsStorage;
 
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
+  #unsubscribers: (() => void)[] = [];
 
   @tracked colorPickerColor?: SelectedColorModel;
   @tracked colorPickerIsShown = false;
@@ -98,71 +100,54 @@ export default class ApplicationController extends Controller {
   constructor() {
     super(...arguments);
 
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      this.ipcRenderer = window.electronAPI.ipcRenderer;
-
-      this.ipcRenderer.on(
-        'changeColor',
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
-        async (color: string) => {
-          const addedColor = await this.addColor(color);
-
-          if (addedColor) {
-            await this.colorUtils.copyColorToClipboard(addedColor);
-          }
-        }
+    if (this.platform.isNative) {
+      this.#unsubscribers.push(
+        this.platform.on('changeColor', (color) => {
+          void this.addPickedColor(color);
+        }),
+        this.platform.on('openContrastChecker', () => {
+          this.router.transitionTo('contrast');
+        }),
+        this.platform.on('openSharedPalette', (query) => {
+          void this.openSharedPalette(query);
+        }),
+        this.platform.on('setTheme', (theme) => {
+          this.settings.set('osTheme', theme);
+        })
       );
 
-      this.ipcRenderer.on('openContrastChecker', () => {
-        this.router.transitionTo('contrast');
+      this.platform.setAutoStart(this.settings.get('openOnStartup'));
+
+      void this.platform.getShowDockIcon().then((showDockIcon) => {
+        this.settings.set('showDockIcon', showDockIcon);
       });
 
-      this.ipcRenderer.on(
-        'openSharedPalette',
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
-        async (query: string) => {
-          const data = JSON.parse(decodeURIComponent(query)) as {
-            colors?: { name: string; hex: string }[];
-            name?: string;
-          };
-          const colors = data?.colors ?? [];
-          const name = data?.name ?? 'Palette';
-
-          await this.createPalette(name, colors);
-        }
-      );
-
-      this.ipcRenderer.on('setTheme', (theme: string) => {
+      void this.platform.getOsTheme().then((theme) => {
         this.settings.set('osTheme', theme);
       });
-
-      // We have to initially set this, in case somehow the checkbox gets out of sync
-      const shouldEnableAutoStart = this.settings.get('openOnStartup');
-
-      this.ipcRenderer.send('enableDisableAutoStart', shouldEnableAutoStart);
-
-      void this.ipcRenderer
-        .invoke('getStoreValue', 'showDockIcon')
-        .then((showDockIcon: boolean) => {
-          this.settings.set('showDockIcon', showDockIcon);
-        });
-
-      void this.ipcRenderer
-        .invoke('getShouldUseDarkColors')
-        .then((theme: string) => {
-          this.settings.set('osTheme', theme);
-        });
     }
   }
 
   willDestroy(): void {
     super.willDestroy();
+    this.#unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }
 
-    if (this.ipcRenderer) {
-      this.ipcRenderer.removeAllListeners('changeColor');
-      this.ipcRenderer.removeAllListeners('openContrastChecker');
-      this.ipcRenderer.removeAllListeners('setTheme');
+  async addPickedColor(color: string): Promise<void> {
+    const addedColor = await this.addColor(color);
+
+    if (addedColor) {
+      await this.colorUtils.copyColorToClipboard(addedColor);
     }
+  }
+
+  async openSharedPalette(query: string): Promise<void> {
+    const data = JSON.parse(decodeURIComponent(query)) as {
+      colors?: { name: string; hex: string }[];
+      name?: string;
+    };
+
+    await this.createPalette(data?.name ?? 'Palette', data?.colors ?? []);
   }
 
   @action
@@ -193,7 +178,7 @@ export default class ApplicationController extends Controller {
 
   @action
   checkForUpdates(): void {
-    this.ipcRenderer.send('checkForUpdates');
+    this.platform.checkForUpdates();
   }
 
   @action
@@ -236,20 +221,17 @@ export default class ApplicationController extends Controller {
 
   @action
   enableDisableAutoStart(event: Event): void {
-    this.ipcRenderer.send(
-      'enableDisableAutoStart',
-      (<HTMLInputElement>event.target).checked
-    );
+    this.platform.setAutoStart((<HTMLInputElement>event.target).checked);
   }
 
   @action
   exitApp(): void {
-    this.ipcRenderer.send('exitApp');
+    this.platform.quit();
   }
 
   @action
   launchPicker(): void {
-    this.ipcRenderer.send('launchPicker');
+    this.platform.launchPicker();
   }
 
   @action
@@ -266,7 +248,7 @@ export default class ApplicationController extends Controller {
     const showDockIcon = (<HTMLInputElement>event.target).checked;
 
     this.settings.set('showDockIcon', showDockIcon);
-    this.ipcRenderer.send('setShowDockIcon', showDockIcon);
+    this.platform.setShowDockIcon(showDockIcon);
   }
 }
 

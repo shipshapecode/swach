@@ -10,6 +10,7 @@ import type { ColorInput } from '@ctrl/tinycolor';
 import { rgbaToHex } from '../data-models/color.ts';
 import type ColorModel from '../data-models/color.ts';
 import type NearestColor from '../services/nearest-color.ts';
+import type PlatformService from '../services/platform.ts';
 import type { SettingsStorage } from '../storages/settings.ts';
 
 export interface ColorPOJO {
@@ -30,20 +31,9 @@ export default class ColorUtilsService extends Service {
   @orbit declare store: Store;
 
   @service nearestColor!: NearestColor;
+  @service declare platform: PlatformService;
 
   @storageFor('settings') settings!: SettingsStorage;
-
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
-
-  constructor() {
-    super(...arguments);
-
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-    }
-  }
 
   @action
   createColorPOJO(color: ColorInput, id?: string): ColorPOJO {
@@ -69,14 +59,14 @@ export default class ColorUtilsService extends Service {
 
   @action
   async copyColorToClipboard(color?: ColorModel, event?: Event): Promise<void> {
-    if (this.ipcRenderer) {
+    if (this.platform.isNative) {
       const target = <HTMLElement>event?.target;
       const isDropping =
         target?.parentElement?.classList.contains('is-dropping');
       const colorFormat = this.settings.get('defaultColorFormat');
 
       if (!isDropping && color) {
-        this.ipcRenderer.send('copyColorToClipboard', color[colorFormat]);
+        this.platform.copyToClipboard(color[colorFormat]);
 
         if (this.settings.get('sounds')) {
           const audio = new Audio('assets/sounds/pluck_short.mp3');

@@ -2,9 +2,8 @@ import { Input } from '@ember/component';
 import { fn, get } from '@ember/helper';
 import { on } from '@ember/modifier';
 import { action } from '@ember/object';
-import type Owner from '@ember/owner';
+import { service } from '@ember/service';
 import Component from '@glimmer/component';
-import { tracked } from '@glimmer/tracking';
 
 import { storageFor } from 'ember-local-storage';
 import eq from 'ember-truth-helpers/helpers/eq';
@@ -13,6 +12,7 @@ import capitalize from '../helpers/capitalize.ts';
 import DarkTheme from '../icons/appearance/dark-theme.svg?unsafe-inline';
 import DynamicTheme from '../icons/appearance/dynamic-theme.svg?unsafe-inline';
 import LightTheme from '../icons/appearance/light-theme.svg?unsafe-inline';
+import type PlatformService from '../services/platform.ts';
 import type { SettingsStorage, themes } from '../storages/settings.ts';
 import About from './about.gts';
 import LoadingButton from './loading-button.gts';
@@ -132,7 +132,8 @@ export default class SettingsMenu extends Component<SettingsMenuSignature> {
   </template>
   @storageFor('settings') settings!: SettingsStorage;
 
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
+  @service declare platform: PlatformService;
+
   themes = ['light', 'dark', 'dynamic'] as const;
   themeIcons = {
     light: LightTheme,
@@ -140,32 +141,16 @@ export default class SettingsMenu extends Component<SettingsMenuSignature> {
     dynamic: DynamicTheme,
   };
 
-  @tracked platform?: string;
-
-  constructor(owner: Owner, args: SettingsMenuSignature['Args']) {
-    super(owner, args);
-
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-
-      void this.ipcRenderer.invoke('getPlatform').then((platform: string) => {
-        this.platform = platform;
-      });
-    }
-  }
-
   get checkingForUpdates() {
     return false;
   }
 
   get isMacOS() {
-    return this.platform === 'darwin';
+    return this.platform.os === 'darwin';
   }
 
   get isMacOSOrWindows() {
-    return this.platform === 'darwin' || this.platform === 'win32';
+    return this.platform.os === 'darwin' || this.platform.os === 'win32';
   }
 
   @action

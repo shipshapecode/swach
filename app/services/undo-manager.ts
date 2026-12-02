@@ -1,11 +1,13 @@
-import Service from '@ember/service';
+import Service, { service } from '@ember/service';
 
 import { orbit, type Store } from 'ember-orbit';
 
 import removeFromTo from '../utils/remove-from-to.ts';
+import type PlatformService from './platform.ts';
 
 export default class UndoManager extends Service {
   @orbit declare store: Store;
+  @service declare platform: PlatformService;
 
   callback?: () => unknown;
   commands: {
@@ -13,66 +15,39 @@ export default class UndoManager extends Service {
     redo: () => Promise<void>;
   }[] = [];
   index = -1;
-  declare ipcRenderer: Window['electronAPI']['ipcRenderer'];
   isExecuting = false;
   limit = 0;
-  undoListener?: (e: KeyboardEvent) => unknown;
+  #stopListening: () => void;
 
   constructor() {
     super(...arguments);
 
-    // If we have Electron running, use the application undo/redo, else use document
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      const { ipcRenderer } = window.electronAPI;
-
-      this.ipcRenderer = ipcRenderer;
-
-      // eslint-disable-next-line @typescript-eslint/no-misused-promises
-      this.ipcRenderer.on('undoRedo', async (type: string) => {
-        const isRedo = type === 'redo';
-        const isUndo = type === 'undo';
-
-        await this._doUndoRedo(isRedo, isUndo);
+    if (this.platform.isNative) {
+      this.#stopListening = this.platform.on('undoRedo', (type) => {
+        void this._doUndoRedo(type === 'redo', type === 'undo');
       });
     } else {
-      this.undoListener = async (e: KeyboardEvent) => {
-        {
-          const key = e.which || e.keyCode;
-          // testing for CMD or CTRL
-          const ctrl =
-            e.ctrlKey || e.metaKey ? e.ctrlKey || e.metaKey : key === 17;
-          const isUndo = ctrl && key === 90;
-          const isRedo = isUndo && e.shiftKey;
+      const undoListener = (e: KeyboardEvent) => {
+        const key = e.which || e.keyCode;
+        const ctrl =
+          e.ctrlKey || e.metaKey ? e.ctrlKey || e.metaKey : key === 17;
+        const isUndo = ctrl && key === 90;
+        const isRedo = isUndo && e.shiftKey;
 
-          await this._doUndoRedo(isRedo, isUndo);
-        }
+        void this._doUndoRedo(isRedo, isUndo);
       };
 
-      document.addEventListener('keydown', this.undoListener, true);
+      document.addEventListener('keydown', undoListener, true);
+      this.#stopListening = () =>
+        document.removeEventListener('keydown', undoListener, true);
     }
   }
 
   willDestroy(): void {
     super.willDestroy();
-
-    if (
-      !(typeof window !== 'undefined' && window.electronAPI) &&
-      this.undoListener
-    ) {
-      document.removeEventListener('keydown', this.undoListener, true);
-    }
-
-    if (this.ipcRenderer) {
-      this.ipcRenderer.removeAllListeners('undoRedo');
-    }
+    this.#stopListening();
   }
 
-  /**
-   * Abstracted out the undo/redo execution so we can use it either in Electron or the browser
-   * @param isRedo true if operation is 'redo'
-   * @param isUndo true if operation is 'undo'
-   * @private
-   */
   async _doUndoRedo(isRedo: boolean, isUndo: boolean): Promise<void> {
     if (isRedo) {
       if (!this.isExecuting && this.hasRedo()) {

@@ -8,15 +8,17 @@
     "allow-check-for-updates",
     "allow-copy-to-clipboard",
     "allow-export-data",
+    "allow-finish-migration",
     "allow-import-data",
     "allow-launch-picker",
     "allow-open-external",
     "allow-os-theme",
+    "allow-pending-migration",
     "allow-picker-input",
     "allow-quit",
     "allow-set-auto-start",
     "allow-set-show-dock-icon",
     "allow-show-dock-icon",
-    "allow-take-migration"
+    "allow-take-shared-palette"
   ]
 }

@@ -16,6 +16,7 @@
     "allow-os-theme",
     "allow-set-auto-start",
     "allow-set-show-dock-icon",
-    "allow-show-dock-icon"
+    "allow-show-dock-icon",
+    "allow-take-shared-palette"
   ]
 }

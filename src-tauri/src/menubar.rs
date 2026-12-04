@@ -98,9 +98,18 @@ pub fn create(
 
     let handle = app.clone();
     window.on_window_event(move |event| match event {
+        // With no tray, closing the only window has to quit or Swach is unreachable.
         WindowEvent::CloseRequested { api, .. } => {
-            api.prevent_close();
-            hide(&handle);
+            if handle
+                .state::<MenubarState>()
+                .standalone
+                .load(Ordering::SeqCst)
+            {
+                handle.exit(0);
+            } else {
+                api.prevent_close();
+                hide(&handle);
+            }
         }
         WindowEvent::Focused(false) => {
             let state = handle.state::<MenubarState>();

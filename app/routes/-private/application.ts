@@ -53,8 +53,8 @@ export default class ApplicationRoute extends Route {
 
     await this.data.activate();
 
-    if (migration?.indexedDB) {
-      await this.data.restoreBackup(migration.indexedDB);
+    if (migration) {
+      await this.finishElectronMigration(migration);
     }
 
     await this.data.synchronize();
@@ -67,7 +67,7 @@ export default class ApplicationRoute extends Route {
    */
   private async takeElectronMigration(): Promise<ElectronMigration | null> {
     try {
-      const json = await this.platform.takeMigration();
+      const json = await this.platform.pendingMigration();
       if (!json) return null;
 
       const migration = JSON.parse(json) as ElectronMigration;
@@ -90,6 +90,23 @@ export default class ApplicationRoute extends Route {
     } catch (error) {
       console.error('[Migration] Could not load data from Electron:', error);
       return null;
+    }
+  }
+
+  /**
+   * Restores the colors and palettes, then marks the export imported. If the
+   * restore fails the export stays pending, and the next launch tries again.
+   */
+  private async finishElectronMigration(
+    migration: ElectronMigration
+  ): Promise<void> {
+    try {
+      if (migration.indexedDB) {
+        await this.data.restoreBackup(migration.indexedDB);
+      }
+      await this.platform.finishMigration();
+    } catch (error) {
+      console.error('[Migration] Could not restore data from Electron:', error);
     }
   }
 }

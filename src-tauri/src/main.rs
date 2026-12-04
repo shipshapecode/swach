@@ -11,12 +11,12 @@ mod settings;
 mod tray;
 mod updater;
 
-use tauri::{AppHandle, Url};
+use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 use crate::actions::Action;
-use crate::events::{emit, NativeEvent};
+use crate::events::SharedPaletteLinks;
 use crate::settings::Setting;
 
 const SHORTCUTS: [(Code, Action); 2] = [
@@ -47,21 +47,24 @@ fn builder() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(menubar::MenubarState::default())
         .manage(picker::PickerState::default())
+        .manage(SharedPaletteLinks::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_version,
             commands::check_for_updates,
             commands::copy_to_clipboard,
             commands::export_data,
+            commands::finish_migration,
             commands::import_data,
             commands::launch_picker,
             commands::open_external,
             commands::os_theme,
+            commands::pending_migration,
             commands::picker_input,
             commands::quit,
             commands::set_auto_start,
             commands::set_show_dock_icon,
             commands::show_dock_icon,
-            commands::take_migration,
+            commands::take_shared_palette,
         ])
 }
 
@@ -153,7 +156,8 @@ fn open_link(app: &AppHandle, url: &Url) {
     menubar::show(app, tray::anchor(app));
 
     if let Some((_, query)) = url.as_str().split_once("?data=") {
-        emit(app, NativeEvent::OpenSharedPalette(query.to_string()));
+        app.state::<SharedPaletteLinks>()
+            .open(app, query.to_string());
     }
 }
 

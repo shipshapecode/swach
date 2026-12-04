@@ -6,7 +6,7 @@ import { classicEmberSupport, ember, extensions } from '@embroider/vite';
 import { babel } from '@rollup/plugin-babel';
 import svgJar from '@svg-jar/plugin/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 import viteTestemElectron from 'vite-plugin-testem-electron';
 
 const magnifierDir = fileURLToPath(
@@ -26,9 +26,14 @@ function magnifier(): Plugin {
       outDir = config.build.outDir;
     },
     configureServer(server) {
-      server.middlewares.use('/magnifier', (req, res, next) => {
-        const path = req.url === '/' ? '/index.html' : (req.url ?? '/');
-        req.url = `/@fs${join(magnifierDir, path)}`;
+      // Not mounted at /magnifier: connect puts a mount path back onto
+      // req.url after next(), which would undo the rewrite.
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split('?')[0]?.match(/^\/magnifier(\/.*)$/)?.[1];
+        if (path) {
+          const file = join(magnifierDir, path === '/' ? 'index.html' : path);
+          req.url = `/@fs/${normalizePath(file).replace(/^\//, '')}`;
+        }
         next();
       });
     },

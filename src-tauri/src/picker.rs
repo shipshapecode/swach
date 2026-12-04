@@ -119,7 +119,7 @@ pub fn launch(app: &AppHandle, target: PickerTarget) {
     let _ = app.global_shortcut().register(ESCAPE);
 
     let app = app.clone();
-    std::thread::spawn(move || sample(&app, &stop, &lens, &picked));
+    std::thread::spawn(move || sample(&app, stop, &lens, &picked));
 }
 
 pub fn handle_input(app: &AppHandle, input: PickerInput) {
@@ -139,8 +139,26 @@ pub fn handle_input(app: &AppHandle, input: PickerInput) {
 
 /// Ends the session, sending the color under the cursor when `selected`.
 pub fn finish(app: &AppHandle, selected: bool) {
-    let Some(session) = app.state::<PickerState>().0.lock().unwrap().take() else {
-        return;
+    end(app, selected, |_| true);
+}
+
+/// Cancels the session only if it is still the one `stop` belongs to. A
+/// sampler thread can outlive its session, and must not end the next one.
+fn abandon(app: &AppHandle, stop: &Arc<AtomicBool>) {
+    end(app, false, |session| Arc::ptr_eq(&session.stop, stop));
+}
+
+fn end(app: &AppHandle, selected: bool, owns: impl FnOnce(&Session) -> bool) {
+    let state = app.state::<PickerState>();
+    let session = {
+        let mut slot = state.0.lock().unwrap();
+        match slot.take() {
+            Some(session) if owns(&session) => session,
+            other => {
+                *slot = other;
+                return;
+            }
+        }
     };
 
     session.stop.store(true, Ordering::SeqCst);
@@ -159,12 +177,17 @@ pub fn finish(app: &AppHandle, selected: bool) {
     menubar::show(app, crate::tray::anchor(app));
 }
 
-fn sample(app: &AppHandle, stop: &AtomicBool, lens: &Mutex<Lens>, picked: &Mutex<Option<String>>) {
+fn sample(
+    app: &AppHandle,
+    stop: Arc<AtomicBool>,
+    lens: &Mutex<Lens>,
+    picked: &Mutex<Option<String>>,
+) {
     let mut sampler = match create_sampler() {
         Ok(sampler) => sampler,
         Err(error) => {
             eprintln!("[swach] color picker unavailable: {error}");
-            finish(app, false);
+            abandon(app, &stop);
             return;
         }
     };
@@ -189,9 +212,21 @@ fn sample(app: &AppHandle, stop: &AtomicBool, lens: &Mutex<Lens>, picked: &Mutex
                 // The first capture triggers the OS screen recording prompt, so the
                 // full-screen magnifier only opens once sampling works.
                 if !magnifier_open {
+                    if stop.load(Ordering::SeqCst) {
+                        return;
+                    }
                     if let Err(error) = open_magnifier(app) {
                         eprintln!("[swach] could not open the magnifier: {error}");
-                        finish(app, false);
+                        abandon(app, &stop);
+                        return;
+                    }
+                    // `end` sets `stop` before it looks for the window, so if
+                    // the session ended while the window opened, one of the two
+                    // sides sees the other and the window is closed.
+                    if stop.load(Ordering::SeqCst) {
+                        if let Some(window) = app.get_webview_window(LABEL) {
+                            let _ = window.destroy();
+                        }
                         return;
                     }
                     magnifier_open = true;
@@ -202,7 +237,7 @@ fn sample(app: &AppHandle, stop: &AtomicBool, lens: &Mutex<Lens>, picked: &Mutex
             Err(error) => {
                 eprintln!("[swach] color picker failed to sample: {error}");
                 if !magnifier_open {
-                    finish(app, false);
+                    abandon(app, &stop);
                     return;
                 }
             }

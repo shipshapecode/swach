@@ -22,8 +22,7 @@ export default class UndoManager extends Service {
   constructor() {
     super(...arguments);
 
-    // Only macOS has an app menu, whose Undo and Redo items own the shortcuts.
-    if (this.platform.os === 'darwin') {
+    if (this.platform.hasEditMenu) {
       this.#stopListening = this.platform.on('undoRedo', (type) => {
         void this._doUndoRedo(type === 'redo', type === 'undo');
       });

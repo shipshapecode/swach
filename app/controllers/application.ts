@@ -116,6 +116,10 @@ export default class ApplicationController extends Controller {
         })
       );
 
+      void this.platform.takeSharedPalette().then((query) => {
+        if (query) void this.openSharedPalette(query);
+      });
+
       this.platform.setAutoStart(this.settings.get('openOnStartup'));
 
       void this.platform.getShowDockIcon().then((showDockIcon) => {

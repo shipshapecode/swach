@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::events::{OsTheme, PickerTarget};
+use crate::events::{OsTheme, PickerTarget, SharedPaletteLinks};
 use crate::menubar;
 use crate::picker::{self, PickerInput};
 use crate::settings::Setting;
@@ -57,30 +57,46 @@ pub async fn import_data(app: AppHandle) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Data the last Electron release left behind for this app, read once.
+/// Data the last Electron release left behind for this app, until
+/// `finish_migration` marks it imported.
 ///
 /// The Electron app keeps its data in its own webview, so its final release
 /// exports everything to `<config dir>/Swach/swach-migration.json` (Electron's
-/// userData folder) before handing over. The file is renamed rather than
-/// deleted, so a failed import can be retried from Settings > Data.
+/// userData folder) before handing over.
 #[tauri::command]
-pub fn take_migration(app: AppHandle) -> Result<Option<String>, String> {
-    let dir = app
+pub fn pending_migration(app: AppHandle) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(migration_dir(&app)?.join("swach-migration.json")) {
+        Ok(contents) => Ok(Some(contents)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// Called once the import succeeds. The file is renamed rather than deleted,
+/// so the data survives a bug in the import.
+#[tauri::command]
+pub fn finish_migration(app: AppHandle) -> Result<(), String> {
+    let dir = migration_dir(&app)?;
+    std::fs::rename(
+        dir.join("swach-migration.json"),
+        dir.join("swach-migration.imported.json"),
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn migration_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
         .path()
         .config_dir()
         .map_err(|e| e.to_string())?
-        .join("Swach");
-    let pending = dir.join("swach-migration.json");
+        .join("Swach"))
+}
 
-    let contents = match std::fs::read_to_string(&pending) {
-        Ok(contents) => contents,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
-    };
-
-    std::fs::rename(&pending, dir.join("swach-migration.imported.json"))
-        .map_err(|e| e.to_string())?;
-    Ok(Some(contents))
+/// The share link Swach was opened with, if it arrived before the page could
+/// listen for it. Later links are emitted as `openSharedPalette` instead.
+#[tauri::command]
+pub fn take_shared_palette(links: State<'_, SharedPaletteLinks>) -> Option<String> {
+    links.take()
 }
 
 #[tauri::command]

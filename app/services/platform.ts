@@ -22,21 +22,25 @@ interface NativeCommands {
   check_for_updates: { args: void; returns: void };
   copy_to_clipboard: { args: { text: string }; returns: void };
   export_data: { args: { json: string }; returns: void };
+  finish_migration: { args: void; returns: void };
   import_data: { args: void; returns: string | null };
   launch_picker: { args: { target: PickerTarget }; returns: void };
   open_external: { args: { url: string }; returns: void };
   os_theme: { args: void; returns: OsTheme };
+  pending_migration: { args: void; returns: string | null };
   quit: { args: void; returns: void };
   set_auto_start: { args: { enabled: boolean }; returns: void };
   set_show_dock_icon: { args: { show: boolean }; returns: void };
   show_dock_icon: { args: void; returns: boolean };
-  take_migration: { args: void; returns: string | null };
+  take_shared_palette: { args: void; returns: string | null };
 }
 
 type Command = keyof NativeCommands;
 
 interface NativeBridge {
   os: NativeOs;
+  /** Whether a native Edit menu owns the undo and redo shortcuts. */
+  editMenu: boolean;
   call<C extends Command>(
     command: C,
     args: NativeCommands[C]['args']
@@ -46,6 +50,7 @@ interface NativeBridge {
 
 const tauriBridge = (os: NativeOs): NativeBridge => ({
   os,
+  editMenu: os === 'darwin',
   call: (command, args) => invoke(command, args ?? {}),
   listen(event, handler) {
     let stopped = false;
@@ -73,6 +78,7 @@ const electronMessages: {
   check_for_updates: () => ['checkForUpdates'],
   copy_to_clipboard: ({ text }) => ['copyColorToClipboard', text],
   export_data: ({ json }) => ['exportData', json],
+  finish_migration: () => null,
   import_data: () => ['importData'],
   launch_picker: ({ target }) => [
     {
@@ -83,11 +89,12 @@ const electronMessages: {
   ],
   open_external: ({ url }) => ['open-external', url],
   os_theme: () => ['getShouldUseDarkColors'],
+  pending_migration: () => null,
   quit: () => ['exitApp'],
   set_auto_start: ({ enabled }) => ['enableDisableAutoStart', enabled],
   set_show_dock_icon: ({ show }) => ['setShowDockIcon', show],
   show_dock_icon: () => ['getStoreValue', 'showDockIcon'],
-  take_migration: () => null,
+  take_shared_palette: () => null,
 };
 
 const electronReplies = new Set<Command>([
@@ -102,6 +109,7 @@ const electronBridge = (
   api: NonNullable<Window['electronAPI']>
 ): NativeBridge => ({
   os: api.platform,
+  editMenu: true,
   call<C extends Command>(command: C, args: NativeCommands[C]['args']) {
     const message = electronMessages[command](args);
 
@@ -141,6 +149,7 @@ export const nativeOs = bridge?.os;
 export default class PlatformService extends Service {
   readonly isNative = isNativeApp;
   readonly os = nativeOs;
+  readonly hasEditMenu = bridge?.editMenu ?? false;
 
   on<E extends keyof NativeEvents>(
     event: E,
@@ -205,13 +214,25 @@ export default class PlatformService extends Service {
   }
 
   /**
-   * The data the last Electron release exported for this app, the first time
-   * it is asked for, as `{ indexedDB, localStorage }` JSON.
+   * The data the last Electron release exported for this app, as
+   * `{ indexedDB, localStorage }` JSON, until `finishMigration` is called.
    */
-  takeMigration(): Promise<string | null> {
+  pendingMigration(): Promise<string | null> {
     if (!bridge) return Promise.resolve(null);
 
-    return bridge.call('take_migration', undefined);
+    return bridge.call('pending_migration', undefined);
+  }
+
+  finishMigration(): Promise<void> {
+    return this.#call('finish_migration', undefined);
+  }
+
+  /**
+   * The share link that launched the app, if any. From this call on, links
+   * arrive as `openSharedPalette` events instead.
+   */
+  takeSharedPalette(): Promise<string | null> {
+    return this.#call('take_shared_palette', undefined);
   }
 
   #call<C extends Command>(

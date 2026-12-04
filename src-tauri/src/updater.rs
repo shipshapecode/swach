@@ -57,14 +57,16 @@ pub async fn check_now(app: &AppHandle) {
     }
 }
 
-/// Downloads and installs a newer version, then offers to restart into it.
+/// Downloads a newer version and offers to restart into it. Windows quits as
+/// soon as its installer starts, so there the install waits for Restart;
+/// elsewhere it installs anyway and applies on the next launch.
 /// Returns whether there was an update.
 async fn install_update(app: &AppHandle, asked: bool) -> tauri_plugin_updater::Result<bool> {
     let Some(update) = app.updater()?.check().await? else {
         return Ok(false);
     };
 
-    update.download_and_install(|_, _| {}, || {}).await?;
+    let bytes = update.download(|_, _| {}, || {}).await?;
 
     let _dialog = asked.then(|| crate::menubar::dialog_open(app));
     let restart = app
@@ -78,6 +80,9 @@ async fn install_update(app: &AppHandle, asked: bool) -> tauri_plugin_updater::R
         ))
         .blocking_show();
 
+    if restart || cfg!(not(windows)) {
+        update.install(bytes)?;
+    }
     if restart {
         app.restart();
     }

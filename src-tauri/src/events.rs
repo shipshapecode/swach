@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
@@ -50,6 +52,37 @@ impl PickerTarget {
             PickerTarget::ContrastBg => NativeEvent::PickContrastBgColor(color),
             PickerTarget::ContrastFg => NativeEvent::PickContrastFgColor(color),
         }
+    }
+}
+
+/// Holds a share link until the page can listen for `openSharedPalette`.
+/// Tauri does not queue events, and a link that launches Swach arrives before
+/// the Ember app has subscribed.
+#[derive(Default)]
+pub struct SharedPaletteLinks(Mutex<Links>);
+
+#[derive(Default)]
+struct Links {
+    listening: bool,
+    pending: Option<String>,
+}
+
+impl SharedPaletteLinks {
+    pub fn open(&self, app: &AppHandle, query: String) {
+        let mut links = self.0.lock().unwrap();
+        if links.listening {
+            drop(links);
+            emit(app, NativeEvent::OpenSharedPalette(query));
+        } else {
+            links.pending = Some(query);
+        }
+    }
+
+    /// The page is listening from now on. Returns the link it missed.
+    pub fn take(&self) -> Option<String> {
+        let mut links = self.0.lock().unwrap();
+        links.listening = true;
+        links.pending.take()
     }
 }
 

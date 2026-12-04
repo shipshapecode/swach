@@ -3,6 +3,7 @@
 
 # compiled output
 /dist/
+/src-tauri/target/
 
 # Rust generated documentation
 **/target/doc/

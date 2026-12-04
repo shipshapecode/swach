@@ -41,6 +41,8 @@ export default defineConfig([
     'dist/',
     'coverage/',
     'electron-app/dist/**/*',
+    'src-tauri/gen/',
+    'src-tauri/target/',
     'out/**/*',
     '!**/.*',
   ]),

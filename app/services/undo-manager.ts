@@ -22,7 +22,7 @@ export default class UndoManager extends Service {
   constructor() {
     super(...arguments);
 
-    if (this.platform.isNative) {
+    if (this.platform.hasEditMenu) {
       this.#stopListening = this.platform.on('undoRedo', (type) => {
         void this._doUndoRedo(type === 'redo', type === 'undo');
       });

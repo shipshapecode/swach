@@ -7,9 +7,11 @@ import type { Coordinator } from '@orbit/coordinator';
 import type IndexedDBSource from '@orbit/indexeddb';
 import type JSONAPISource from '@orbit/jsonapi';
 import type { InitializedRecord, RecordIdentity } from '@orbit/records';
+import IDBExportImport from 'indexeddb-export-import';
 
 import type Palette from '../data-models/palette.ts';
 import type Session from '../services/session.ts';
+import { getDBOpenRequest } from '../utils/get-db-open-request.ts';
 
 export default class DataService extends Service {
   @orbit dataCoordinator!: Coordinator;
@@ -127,6 +129,67 @@ export default class DataService extends Service {
         duplicateColorHistoryPalettes.map((p) => t.removeRecord(p))
       );
     }
+  }
+
+  /**
+   * Replaces local data with a backup made by Settings > Data, or with the
+   * `indexedDB` part of an Electron migration export, then loads it into the
+   * store.
+   */
+  async restoreBackup(json: string): Promise<void> {
+    // Parsed before anything is cleared, so a file that isn't JSON leaves
+    // the data alone.
+    const file = JSON.parse(json) as Record<string, unknown>;
+    const stores =
+      typeof file['indexedDB'] === 'string' ? file['indexedDB'] : json;
+
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = getDBOpenRequest();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('open failed'));
+    });
+
+    const step = (run: (done: (error: Event | null) => void) => void) =>
+      new Promise<void>((resolve, reject) => {
+        run((error) => {
+          if (error)
+            reject(new Error(`IndexedDB restore failed: ${error.type}`));
+          else resolve();
+        });
+      });
+
+    try {
+      await step((done) => {
+        IDBExportImport.clearDatabase(database, done);
+      });
+      await step((done) => {
+        IDBExportImport.importFromJsonString(database, stores, done);
+      });
+    } finally {
+      database.close();
+    }
+
+    const backup = this.dataCoordinator.getSource<IndexedDBSource>('backup');
+    const records = await backup.query<InitializedRecord[]>((q) =>
+      q.findRecords()
+    );
+
+    await this.store.sync((t) =>
+      records.map((r) => {
+        if (r?.attributes?.['hex']) {
+          delete r.attributes['hex'];
+        }
+
+        // Orbit's validator rejects date strings.
+        if (r?.attributes?.['createdAt']) {
+          r.attributes['createdAt'] = new Date(
+            r.attributes['createdAt'] as string
+          );
+        }
+
+        return t.addRecord(r);
+      })
+    );
   }
 
   async reset(): Promise<void> {

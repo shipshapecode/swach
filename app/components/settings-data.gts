@@ -5,15 +5,12 @@ import { tracked } from '@glimmer/tracking';
 
 import type FlashMessageService from 'ember-cli-flash/services/flash-messages';
 import { storageFor } from 'ember-local-storage';
-import { orbit, type Store } from 'ember-orbit';
 import set from 'ember-set-helper/helpers/set';
 
-import type { Coordinator } from '@orbit/coordinator';
-import type IndexedDBSource from '@orbit/indexeddb';
-import type { InitializedRecord } from '@orbit/records';
 import IDBExportImport from 'indexeddb-export-import';
 
 import ChevronLeft from '../icons/chevron-left.svg?unsafe-inline';
+import type DataService from '../services/data.ts';
 import type PlatformService from '../services/platform.ts';
 import type { SettingsStorage } from '../storages/settings.ts';
 import { getDBOpenRequest } from '../utils/get-db-open-request.ts';
@@ -84,9 +81,7 @@ export default class SettingsData extends Component {
     </div>
   </template>
 
-  @orbit declare dataCoordinator: Coordinator;
-  @orbit declare store: Store;
-
+  @service declare data: DataService;
   @service flashMessages!: FlashMessageService;
   @service declare platform: PlatformService;
 
@@ -128,67 +123,22 @@ export default class SettingsData extends Component {
   };
 
   importIndexedDB = async () => {
-    if (this.platform.isNative) {
-      this.isImporting = true;
-      const jsonString = await this.platform.importData();
+    if (!this.platform.isNative) return;
 
-      if (jsonString) {
-        const DBOpenRequest = getDBOpenRequest();
+    this.isImporting = true;
 
-        DBOpenRequest.onsuccess = () => {
-          const idbDatabase = DBOpenRequest.result;
+    try {
+      const json = await this.platform.importData();
 
-          IDBExportImport.clearDatabase(idbDatabase, (err: Event | null) => {
-            if (!err) {
-              // cleared data successfully
-              IDBExportImport.importFromJsonString(
-                idbDatabase,
-                jsonString,
-
-                // eslint-disable-next-line @typescript-eslint/no-misused-promises
-                async (err: Event | null) => {
-                  if (!err) {
-                    idbDatabase.close();
-
-                    // TODO is pulling from the backup with orbit the best "refresh" here?
-                    const backup =
-                      this.dataCoordinator.getSource<IndexedDBSource>('backup');
-
-                    if (backup) {
-                      const records = await backup.query<InitializedRecord[]>(
-                        (q) => q.findRecords()
-                      );
-
-                      await this.store.sync((t) =>
-                        records.map((r) => {
-                          if (r?.attributes?.['hex']) {
-                            delete r.attributes['hex'];
-                          }
-
-                          // We have to make sure these are all Date objects
-                          // otherwise orbit will throw a validation error
-                          if (r?.attributes?.['createdAt']) {
-                            r.attributes['createdAt'] = new Date(
-                              r.attributes['createdAt'] as string
-                            );
-                          }
-
-                          return t.addRecord(r);
-                        })
-                      );
-                      this.flashMessages.success('Data successfully replaced.');
-                    }
-                  }
-
-                  this.isImporting = false;
-                }
-              );
-            }
-          });
-        };
-      } else {
-        this.isImporting = false;
+      if (json) {
+        await this.data.restoreBackup(json);
+        this.flashMessages.success('Data successfully replaced.');
       }
+    } catch (error) {
+      this.flashMessages.danger('An error occurred.');
+      console.error(error);
+    } finally {
+      this.isImporting = false;
     }
   };
 }

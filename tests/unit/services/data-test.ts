@@ -188,4 +188,25 @@ module('Unit | Service | data', function (hooks) {
       assert.notOk(dataService.colorHistory, 'colorHistory has been cleared');
     });
   });
+
+  module('restoreBackup', function (hooks) {
+    resetStorage(hooks, { seed: { source: 'backup', scenario: 'basic' } });
+
+    hooks.beforeEach(function () {
+      dataService = this.owner.lookup('service:data') as DataService;
+      const orbitRegistry = getOrbitRegistry(this.owner);
+      dataCoordinator = orbitRegistry.services.dataCoordinator;
+      backup = dataCoordinator.getSource<IndexedDBSource>('backup');
+      store = orbitRegistry.services.store;
+    });
+
+    test('leaves the data alone when the file is not JSON', async function (assert) {
+      await assert.rejects(dataService.restoreBackup('not json'));
+
+      const palettes = await backup.query<Palette[]>((q) =>
+        q.findRecords('palette')
+      );
+      assert.strictEqual(palettes.length, 4);
+    });
+  });
 });

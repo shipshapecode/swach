@@ -132,10 +132,17 @@ export default class DataService extends Service {
   }
 
   /**
-   * Replaces local data with a backup made by Settings > Data, then loads it
-   * into the store.
+   * Replaces local data with a backup made by Settings > Data, or with the
+   * `indexedDB` part of an Electron migration export, then loads it into the
+   * store.
    */
   async restoreBackup(json: string): Promise<void> {
+    // Parsed before anything is cleared, so a file that isn't JSON leaves
+    // the data alone.
+    const file = JSON.parse(json) as Record<string, unknown>;
+    const stores =
+      typeof file['indexedDB'] === 'string' ? file['indexedDB'] : json;
+
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = getDBOpenRequest();
       request.onsuccess = () => resolve(request.result);
@@ -156,7 +163,7 @@ export default class DataService extends Service {
         IDBExportImport.clearDatabase(database, done);
       });
       await step((done) => {
-        IDBExportImport.importFromJsonString(database, json, done);
+        IDBExportImport.importFromJsonString(database, stores, done);
       });
     } finally {
       database.close();

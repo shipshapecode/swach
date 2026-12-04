@@ -29,7 +29,17 @@ pub enum PickerInput {
 }
 
 #[derive(Default)]
-pub struct PickerState(Mutex<Option<Session>>);
+pub struct PickerState(Mutex<Slot>);
+
+#[derive(Default)]
+enum Slot {
+    #[default]
+    Idle,
+    Active(Session),
+    /// The session is cleaning up its shortcut and window. A new one waits,
+    /// or that cleanup would remove the new session's.
+    Ending,
+}
 
 struct Session {
     target: PickerTarget,
@@ -96,8 +106,8 @@ struct PixelGrid<'a> {
 
 pub fn launch(app: &AppHandle, target: PickerTarget) {
     let state = app.state::<PickerState>();
-    let mut session = state.0.lock().unwrap();
-    if session.is_some() {
+    let mut slot = state.0.lock().unwrap();
+    if !matches!(*slot, Slot::Idle) {
         return;
     }
 
@@ -107,13 +117,13 @@ pub fn launch(app: &AppHandle, target: PickerTarget) {
         square_size: 20,
     }));
     let picked = Arc::new(Mutex::new(None));
-    *session = Some(Session {
+    *slot = Slot::Active(Session {
         target,
         stop: stop.clone(),
         lens: lens.clone(),
         picked: picked.clone(),
     });
-    drop(session);
+    drop(slot);
 
     menubar::hide(app);
     let _ = app.global_shortcut().register(ESCAPE);
@@ -124,9 +134,9 @@ pub fn launch(app: &AppHandle, target: PickerTarget) {
 
 pub fn handle_input(app: &AppHandle, input: PickerInput) {
     let state = app.state::<PickerState>();
-    let lens = match state.0.lock().unwrap().as_ref() {
-        Some(session) => session.lens.clone(),
-        None => return,
+    let lens = match &*state.0.lock().unwrap() {
+        Slot::Active(session) => session.lens.clone(),
+        _ => return,
     };
 
     match input {
@@ -152,8 +162,8 @@ fn end(app: &AppHandle, selected: bool, owns: impl FnOnce(&Session) -> bool) {
     let state = app.state::<PickerState>();
     let session = {
         let mut slot = state.0.lock().unwrap();
-        match slot.take() {
-            Some(session) if owns(&session) => session,
+        match std::mem::replace(&mut *slot, Slot::Ending) {
+            Slot::Active(session) if owns(&session) => session,
             other => {
                 *slot = other;
                 return;
@@ -167,6 +177,7 @@ fn end(app: &AppHandle, selected: bool, owns: impl FnOnce(&Session) -> bool) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.destroy();
     }
+    *state.0.lock().unwrap() = Slot::Idle;
 
     if selected {
         if let Some(color) = session.picked.lock().unwrap().take() {

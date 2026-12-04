@@ -3,6 +3,7 @@ import Route from '@ember/routing/route';
 import type Router from '@ember/routing/router-service';
 import { service } from '@ember/service';
 
+import type FlashMessageService from 'ember-cli-flash/services/flash-messages';
 import { storageFor } from 'ember-local-storage';
 import { setupOrbit } from 'ember-orbit';
 
@@ -30,6 +31,7 @@ interface ElectronMigration {
 
 export default class ApplicationRoute extends Route {
   @service declare data: DataService;
+  @service declare flashMessages: FlashMessageService;
   @service declare platform: PlatformService;
   @service declare router: Router;
   @service declare session: Session;
@@ -53,8 +55,8 @@ export default class ApplicationRoute extends Route {
 
     await this.data.activate();
 
-    if (migration) {
-      await this.finishElectronMigration(migration);
+    if (migration?.indexedDB) {
+      await this.restoreElectronData(migration.indexedDB);
     }
 
     await this.data.synchronize();
@@ -66,10 +68,14 @@ export default class ApplicationRoute extends Route {
    * returned colors and palettes are restored once Orbit is ready.
    */
   private async takeElectronMigration(): Promise<ElectronMigration | null> {
-    try {
-      const json = await this.platform.pendingMigration();
-      if (!json) return null;
+    // A read that fails leaves the export where it was, for the next launch.
+    const json = await this.platform.takeMigration().catch((error) => {
+      console.error('[Migration] Could not read the Electron export:', error);
+      return null;
+    });
+    if (!json) return null;
 
+    try {
       const migration = JSON.parse(json) as ElectronMigration;
 
       const entries = migration.localStorage ?? {};
@@ -88,25 +94,28 @@ export default class ApplicationRoute extends Route {
 
       return migration;
     } catch (error) {
-      console.error('[Migration] Could not load data from Electron:', error);
+      this.migrationFailed(error);
       return null;
     }
   }
 
-  /**
-   * Restores the colors and palettes, then marks the export imported. If the
-   * restore fails the export stays pending, and the next launch tries again.
-   */
-  private async finishElectronMigration(
-    migration: ElectronMigration
-  ): Promise<void> {
+  private async restoreElectronData(json: string): Promise<void> {
     try {
-      if (migration.indexedDB) {
-        await this.data.restoreBackup(migration.indexedDB);
-      }
-      await this.platform.finishMigration();
+      await this.data.restoreBackup(json);
     } catch (error) {
-      console.error('[Migration] Could not restore data from Electron:', error);
+      this.migrationFailed(error);
     }
+  }
+
+  /**
+   * The export is only read once, so the user retries it by hand: it stays on
+   * disk as swach-migration.imported.json, which Settings > Data restores.
+   */
+  private migrationFailed(error: unknown): void {
+    console.error('[Migration] Could not load data from Electron:', error);
+    this.flashMessages.danger(
+      'Some colors from the previous version of Swach could not be imported. To try again, restore swach-migration.imported.json from the Swach settings folder in Settings > Data.',
+      { sticky: true }
+    );
   }
 }

@@ -53,18 +53,17 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             commands::check_for_updates,
             commands::copy_to_clipboard,
             commands::export_data,
-            commands::finish_migration,
             commands::import_data,
             commands::launch_picker,
             commands::open_external,
             commands::os_theme,
-            commands::pending_migration,
             commands::picker_input,
             commands::quit,
             commands::set_auto_start,
             commands::set_show_dock_icon,
             commands::show_dock_icon,
-            commands::take_shared_palette,
+            commands::take_migration,
+            commands::take_shared_palettes,
         ])
 }
 

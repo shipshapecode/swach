@@ -116,8 +116,8 @@ export default class ApplicationController extends Controller {
         })
       );
 
-      void this.platform.takeSharedPalette().then((query) => {
-        if (query) void this.openSharedPalette(query);
+      void this.platform.takeSharedPalettes().then(async (queries) => {
+        for (const query of queries) await this.openSharedPalette(query);
       });
 
       this.platform.setAutoStart(this.settings.get('openOnStartup'));

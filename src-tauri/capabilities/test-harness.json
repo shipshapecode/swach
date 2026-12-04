@@ -17,6 +17,6 @@
     "allow-set-auto-start",
     "allow-set-show-dock-icon",
     "allow-show-dock-icon",
-    "allow-take-shared-palette"
+    "allow-take-shared-palettes"
   ]
 }

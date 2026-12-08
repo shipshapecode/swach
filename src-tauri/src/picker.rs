@@ -87,8 +87,8 @@ impl Lens {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct MagnifierPosition {
-    x: i32,
-    y: i32,
+    x: f64,
+    y: f64,
     display_x: f64,
     display_y: f64,
 }
@@ -297,6 +297,17 @@ fn open_magnifier(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The cursor in the page's logical pixels. The macOS and Windows samplers
+/// already report logical coordinates; X11 reports physical ones.
+fn page_cursor(cursor: Point, scale: f64) -> (f64, f64) {
+    let scale = if cfg!(target_os = "linux") {
+        scale
+    } else {
+        1.0
+    };
+    (cursor.x as f64 / scale, cursor.y as f64 / scale)
+}
+
 fn render(app: &AppHandle, cursor: Point, lens: Lens, center: Color, grid: &[Vec<Color>]) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
@@ -307,9 +318,10 @@ fn render(app: &AppHandle, cursor: Point, lens: Lens, center: Color, grid: &[Vec
         .map(|p| p.to_logical::<f64>(scale))
         .unwrap_or(LogicalPosition::new(0.0, 0.0));
 
+    let (x, y) = page_cursor(cursor, scale);
     let position = MagnifierPosition {
-        x: cursor.x,
-        y: cursor.y,
+        x,
+        y,
         display_x: origin.x,
         display_y: origin.y,
     };
@@ -437,5 +449,17 @@ mod tests {
             parse(r#"{"zoomDensity":2}"#),
             PickerInput::ZoomDensity(2)
         ));
+    }
+
+    #[test]
+    fn page_cursor_is_logical_at_any_scale() {
+        let cursor = Point { x: 1000, y: 600 };
+        let expected = if cfg!(target_os = "linux") {
+            (500.0, 300.0)
+        } else {
+            (1000.0, 600.0)
+        };
+        assert_eq!(page_cursor(cursor, 2.0), expected);
+        assert_eq!(page_cursor(cursor, 1.0), (1000.0, 600.0));
     }
 }

@@ -146,12 +146,17 @@ export default class ApplicationController extends Controller {
   }
 
   async openSharedPalette(query: string): Promise<void> {
-    const data = JSON.parse(decodeURIComponent(query)) as {
-      colors?: { name: string; hex: string }[];
-      name?: string;
-    };
+    try {
+      const data = JSON.parse(decodeURIComponent(query)) as {
+        colors?: { name: string; hex: string }[];
+        name?: string;
+      };
 
-    await this.createPalette(data?.name ?? 'Palette', data?.colors ?? []);
+      await this.createPalette(data?.name ?? 'Palette', data?.colors ?? []);
+    } catch (error) {
+      console.error('[Share] Could not open a shared palette:', error);
+      this.flashMessages.danger('A shared palette could not be opened.');
+    }
   }
 
   @action

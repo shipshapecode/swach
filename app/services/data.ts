@@ -7,11 +7,11 @@ import type { Coordinator } from '@orbit/coordinator';
 import type IndexedDBSource from '@orbit/indexeddb';
 import type JSONAPISource from '@orbit/jsonapi';
 import type { InitializedRecord, RecordIdentity } from '@orbit/records';
-import IDBExportImport from 'indexeddb-export-import';
 
 import type Palette from '../data-models/palette.ts';
 import type Session from '../services/session.ts';
 import { getDBOpenRequest } from '../utils/get-db-open-request.ts';
+import { parseBackup, replaceDatabase } from '../utils/replace-database.ts';
 
 export default class DataService extends Service {
   @orbit dataCoordinator!: Coordinator;
@@ -137,34 +137,15 @@ export default class DataService extends Service {
    * store.
    */
   async restoreBackup(json: string): Promise<void> {
-    // Parsed before anything is cleared, so a file that isn't JSON leaves
-    // the data alone.
-    const file = JSON.parse(json) as Record<string, unknown>;
-    const stores =
-      typeof file['indexedDB'] === 'string' ? file['indexedDB'] : json;
-
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = getDBOpenRequest();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error ?? new Error('open failed'));
     });
 
-    const step = (run: (done: (error: Event | null) => void) => void) =>
-      new Promise<void>((resolve, reject) => {
-        run((error) => {
-          if (error)
-            reject(new Error(`IndexedDB restore failed: ${error.type}`));
-          else resolve();
-        });
-      });
-
     try {
-      await step((done) => {
-        IDBExportImport.clearDatabase(database, done);
-      });
-      await step((done) => {
-        IDBExportImport.importFromJsonString(database, stores, done);
-      });
+      const backup = parseBackup(json, Array.from(database.objectStoreNames));
+      await replaceDatabase(database, backup);
     } finally {
       database.close();
     }

@@ -66,13 +66,10 @@ pub fn init_script() -> String {
     format!("window.__SWACH_NATIVE__ = Object.freeze({{ os: {os:?} }});")
 }
 
-/// Creates the hidden popover. `show_on_load` opens it once the page loads.
-pub fn create(
-    app: &AppHandle,
-    first_run: bool,
-    show_on_load: bool,
-) -> tauri::Result<WebviewWindow> {
-    let page = if first_run {
+/// Creates the hidden popover, on the welcome screen when `welcome`.
+/// `show_on_load` opens it once the page loads.
+pub fn create(app: &AppHandle, welcome: bool, show_on_load: bool) -> tauri::Result<WebviewWindow> {
+    let page = if welcome {
         "index.html#/welcome"
     } else {
         "index.html"

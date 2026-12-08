@@ -39,7 +39,17 @@ export default class ApplicationRoute extends Route {
   @storageFor('settings') settings!: SettingsStorage;
 
   async beforeModel(): Promise<void> {
-    const migration = await this.takeElectronMigration();
+    const migration = await this.readElectronMigration();
+    let failure: unknown;
+    let colors: string | undefined;
+
+    if (migration) {
+      try {
+        colors = this.applyElectronSettings(migration);
+      } catch (error) {
+        failure = error;
+      }
+    }
 
     if (!isTesting()) {
       const owner = getOwner(this);
@@ -55,72 +65,74 @@ export default class ApplicationRoute extends Route {
 
     await this.data.activate();
 
-    if (migration?.indexedDB) {
-      await this.restoreElectronData(migration.indexedDB);
+    if (migration) {
+      if (colors) {
+        await this.data.restoreBackup(colors).catch((error: unknown) => {
+          failure = error;
+        });
+      }
+      await this.finishElectronMigration(failure);
     }
 
     await this.data.synchronize();
   }
 
   /**
-   * Loads what the final Electron release exported, the first time the Tauri
-   * app starts. Settings are restored before anything reads them; the
-   * returned colors and palettes are restored once Orbit is ready.
+   * What the final Electron release exported, if this is the first launch
+   * since. A read that fails leaves it for the next launch.
    */
-  private async takeElectronMigration(): Promise<ElectronMigration | null> {
-    // A read that fails leaves the export where it was, for the next launch.
-    const json = await this.platform.takeMigration().catch((error) => {
+  private readElectronMigration(): Promise<string | null> {
+    return this.platform.pendingMigration().catch((error: unknown) => {
       console.error('[Migration] Could not read the Electron export:', error);
       return null;
     });
-    if (!json) return null;
-
-    try {
-      const migration = JSON.parse(json) as ElectronMigration;
-
-      const entries = migration.localStorage ?? {};
-      for (const [key, value] of Object.entries(entries)) {
-        window.localStorage.setItem(key, value);
-      }
-
-      // ember-local-storage caches storage objects, so a loaded one would not
-      // see the raw write above.
-      const settings = entries['storage:settings'];
-      if (settings) {
-        const values = JSON.parse(settings) as Record<string, unknown>;
-        this.settings.setProperties(values);
-
-        // The native side owns this one and would overwrite the migrated
-        // value with its own default.
-        if (typeof values['showDockIcon'] === 'boolean') {
-          this.platform.setShowDockIcon(values['showDockIcon']);
-        }
-      }
-
-      return migration;
-    } catch (error) {
-      this.migrationFailed(error);
-      return null;
-    }
-  }
-
-  private async restoreElectronData(json: string): Promise<void> {
-    try {
-      await this.data.restoreBackup(json);
-    } catch (error) {
-      this.migrationFailed(error);
-    }
   }
 
   /**
-   * The export is only read once, so the user retries it by hand: it stays on
-   * disk as swach-migration.imported.json, which Settings > Data restores.
+   * Restores the exported settings before anything reads them, and returns
+   * the colors and palettes to restore once Orbit is ready.
    */
-  private migrationFailed(error: unknown): void {
-    console.error('[Migration] Could not load data from Electron:', error);
-    this.flashMessages.danger(
-      'Some colors from the previous version of Swach could not be imported. To try again, restore swach-migration.imported.json from the Swach settings folder in Settings > Data.',
-      { sticky: true }
-    );
+  private applyElectronSettings(json: string): string | undefined {
+    const migration = JSON.parse(json) as ElectronMigration;
+
+    const entries = migration.localStorage ?? {};
+    for (const [key, value] of Object.entries(entries)) {
+      window.localStorage.setItem(key, value);
+    }
+
+    // ember-local-storage caches storage objects, so a loaded one would not
+    // see the raw write above.
+    const settings = entries['storage:settings'];
+    if (settings) {
+      const values = JSON.parse(settings) as Record<string, unknown>;
+      this.settings.setProperties(values);
+
+      // The native side owns this one and would overwrite the migrated
+      // value with its own default.
+      if (typeof values['showDockIcon'] === 'boolean') {
+        this.platform.setShowDockIcon(values['showDockIcon']);
+      }
+    }
+
+    return migration.indexedDB;
+  }
+
+  /**
+   * Marks the export handled, so a failure isn't retried over data saved
+   * since. The user retries by hand instead: the export stays on disk as
+   * swach-migration.imported.json, which Settings > Data restores.
+   */
+  private async finishElectronMigration(failure: unknown): Promise<void> {
+    await this.platform.finishMigration().catch((error: unknown) => {
+      console.error('[Migration] Could not mark the export imported:', error);
+    });
+
+    if (failure) {
+      console.error('[Migration] Could not load data from Electron:', failure);
+      this.flashMessages.danger(
+        'Some colors from the previous version of Swach could not be imported. To try again, restore swach-migration.imported.json from the Swach settings folder in Settings > Data.',
+        { sticky: true }
+      );
+    }
   }
 }

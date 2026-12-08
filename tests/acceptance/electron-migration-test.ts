@@ -17,7 +17,7 @@ module('Acceptance | electron migration', function (hooks) {
     const data = this.owner.lookup('service:data') as DataService;
     const exported = '{"color":[],"palette":[]}';
 
-    sinon.stub(platform, 'takeMigration').resolves(
+    sinon.stub(platform, 'pendingMigration').resolves(
       JSON.stringify({
         indexedDB: exported,
         localStorage: {
@@ -29,11 +29,13 @@ module('Acceptance | electron migration', function (hooks) {
       })
     );
     const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+    const finishMigration = sinon.stub(platform, 'finishMigration').resolves();
     const setShowDockIcon = sinon.stub(platform, 'setShowDockIcon');
 
     await visit('/settings');
 
     assert.true(restoreBackup.calledOnceWithExactly(exported));
+    assert.true(finishMigration.calledOnce);
     assert.true(setShowDockIcon.calledOnceWithExactly(true));
     assert.dom('[data-test-settings-select-theme="dark"]').isChecked();
   });
@@ -43,13 +45,15 @@ module('Acceptance | electron migration', function (hooks) {
     const data = this.owner.lookup('service:data') as DataService;
 
     sinon
-      .stub(platform, 'takeMigration')
+      .stub(platform, 'pendingMigration')
       .resolves(JSON.stringify({ indexedDB: '{}', localStorage: {} }));
     sinon.stub(data, 'restoreBackup').rejects(new Error('restore failed'));
+    const finishMigration = sinon.stub(platform, 'finishMigration').resolves();
 
     await visit('/settings');
 
     assert.dom('[data-test-settings-menu]').exists();
+    assert.true(finishMigration.calledOnce, 'not retried over newer data');
     assert.dom('main').includesText('swach-migration.imported.json');
   });
 
@@ -57,12 +61,14 @@ module('Acceptance | electron migration', function (hooks) {
     const platform = this.owner.lookup('service:platform') as PlatformService;
     const data = this.owner.lookup('service:data') as DataService;
 
-    sinon.stub(platform, 'takeMigration').resolves(null);
+    sinon.stub(platform, 'pendingMigration').resolves(null);
     const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+    const finishMigration = sinon.stub(platform, 'finishMigration').resolves();
 
     await visit('/settings');
 
     assert.false(restoreBackup.called);
+    assert.false(finishMigration.called);
     assert.dom('[data-test-settings-menu]').exists();
   });
 });

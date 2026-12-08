@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::events::{OsTheme, PickerTarget, SharedPaletteLinks};
@@ -57,31 +58,47 @@ pub async fn import_data(app: AppHandle) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Data the last Electron release left behind for this app, read once.
+/// Data the last Electron release left behind for this app, until
+/// `finish_migration` marks it handled.
 ///
 /// The Electron app keeps its data in its own webview, so its final release
 /// exports everything to `<config dir>/Swach/swach-migration.json` (Electron's
-/// userData folder) before handing over. It is renamed before the import
-/// runs: retrying automatically would clear colors saved after a failed
-/// attempt. The renamed file can be restored from Settings > Data instead.
+/// userData folder) before handing over.
 #[tauri::command]
-pub fn take_migration(app: AppHandle) -> Result<Option<String>, String> {
-    let dir = app
+pub fn pending_migration(app: AppHandle) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(migration_dir(&app)?.join("swach-migration.json")) {
+        Ok(contents) => Ok(Some(contents)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// Called once the import has run, whether it worked or not, so an import
+/// that fails is not repeated over data saved since. Only a launch that dies
+/// mid-import reads the export again. The file is renamed rather than
+/// deleted, so Settings > Data can restore it by hand.
+#[tauri::command]
+pub fn finish_migration(app: AppHandle) -> Result<(), String> {
+    let dir = migration_dir(&app)?;
+    std::fs::rename(
+        dir.join("swach-migration.json"),
+        dir.join("swach-migration.imported.json"),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Whether an Electron user is moving over, who has already been through
+/// the welcome screen.
+pub fn migration_pending(app: &AppHandle) -> bool {
+    migration_dir(app).is_ok_and(|dir| dir.join("swach-migration.json").exists())
+}
+
+fn migration_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
         .path()
         .config_dir()
         .map_err(|e| e.to_string())?
-        .join("Swach");
-    let pending = dir.join("swach-migration.json");
-
-    let contents = match std::fs::read_to_string(&pending) {
-        Ok(contents) => contents,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
-    };
-
-    std::fs::rename(&pending, dir.join("swach-migration.imported.json"))
-        .map_err(|e| e.to_string())?;
-    Ok(Some(contents))
+        .join("Swach"))
 }
 
 /// Share links that arrived before the page could listen for them, such as
@@ -95,6 +112,18 @@ pub fn take_shared_palettes(links: State<'_, SharedPaletteLinks>) -> Vec<String>
 #[tauri::command]
 pub fn launch_picker(app: AppHandle, target: PickerTarget) {
     picker::launch(&app, target);
+}
+
+/// WKWebView and WebKitGTK don't show the web Notification API's
+/// notifications, so the app sends them natively.
+#[tauri::command]
+pub fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

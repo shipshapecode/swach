@@ -79,10 +79,10 @@ export default class ColorUtilsService extends Service {
         }
 
         if (this.settings.get('notifications')) {
-          new window.Notification(`${color.name} - ${color[colorFormat]}`, {
-            body: `${color[colorFormat]} copied to clipboard!`,
-            silent: true,
-          });
+          this.platform.notify(
+            `${color.name} - ${color[colorFormat]}`,
+            `${color[colorFormat]} copied to clipboard!`
+          );
         }
       }
     }

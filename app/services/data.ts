@@ -145,6 +145,14 @@ export default class DataService extends Service {
 
     try {
       const backup = parseBackup(json, Array.from(database.objectStoreNames));
+      const records = Object.keys(this.store.schema.models).flatMap(
+        (type) => (backup[type] ?? []) as InitializedRecord[]
+      );
+
+      // Rejects records the app could not load, before anything is replaced:
+      // once saved, they would fail every launch's `activate`.
+      await this.store.fork().sync((t) => records.map((r) => t.addRecord(r)));
+
       await replaceDatabase(database, backup);
     } finally {
       database.close();
@@ -155,22 +163,7 @@ export default class DataService extends Service {
       q.findRecords()
     );
 
-    await this.store.sync((t) =>
-      records.map((r) => {
-        if (r?.attributes?.['hex']) {
-          delete r.attributes['hex'];
-        }
-
-        // Orbit's validator rejects date strings.
-        if (r?.attributes?.['createdAt']) {
-          r.attributes['createdAt'] = new Date(
-            r.attributes['createdAt'] as string
-          );
-        }
-
-        return t.addRecord(r);
-      })
-    );
+    await this.store.sync((t) => records.map((r) => t.addRecord(r)));
   }
 
   async reset(): Promise<void> {

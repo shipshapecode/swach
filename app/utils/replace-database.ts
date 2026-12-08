@@ -3,8 +3,9 @@ export type Backup = Record<string, unknown[]>;
 
 /**
  * Reads a Settings > Data backup, or the `indexedDB` part of an Electron
- * migration export. Throws unless it has records for at least one of
- * `storeNames`, so a file that isn't a backup is never restored.
+ * migration export, into the records the database holds. Throws unless it
+ * has records for at least one of `storeNames`, so a file that isn't a
+ * backup is never restored.
  */
 export function parseBackup(json: string, storeNames: string[]): Backup {
   let backup = JSON.parse(json) as unknown;
@@ -21,7 +22,26 @@ export function parseBackup(json: string, storeNames: string[]): Backup {
     throw new Error('This file is not a Swach backup.');
   }
 
+  for (const records of Object.values(backup as Backup)) {
+    records.forEach(reviveRecord);
+  }
+
   return backup as Backup;
+}
+
+/**
+ * Puts a record back in the form the app stores. JSON turns `createdAt` into
+ * a string, which Orbit rejects when it loads the database, and `hex` is
+ * computed rather than stored.
+ */
+function reviveRecord(record: unknown): void {
+  if (!isObject(record) || !isObject(record['attributes'])) return;
+
+  const attributes = record['attributes'];
+  delete attributes['hex'];
+  if (typeof attributes['createdAt'] === 'string') {
+    attributes['createdAt'] = new Date(attributes['createdAt']);
+  }
 }
 
 /**

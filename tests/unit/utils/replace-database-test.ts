@@ -66,6 +66,23 @@ module('Unit | Utility | replace-database', function (hooks) {
     assert.deepEqual(await ids(database, 'color'), ['red']);
   });
 
+  test('restores dates and drops computed hex values', function (assert) {
+    const [color] = parseBackup(
+      JSON.stringify({
+        color: [
+          {
+            id: 'c',
+            attributes: { createdAt: '2024-05-01T00:00:00.000Z', hex: '#fff' },
+          },
+        ],
+      }),
+      ['color']
+    )['color'] as { attributes: Record<string, unknown> }[];
+
+    assert.true(color?.attributes['createdAt'] instanceof Date);
+    assert.false('hex' in (color?.attributes ?? {}));
+  });
+
   test('reads the indexedDB part of an Electron migration export', function (assert) {
     const inner = JSON.stringify({ palette: [{ id: 'p' }] });
 
@@ -88,6 +105,7 @@ module('Unit | Utility | replace-database', function (hooks) {
       '{}',
       '{"unrelated":[]}',
       '{"palette":{"id":"p"}}',
+      '{"color":null}',
     ]) {
       assert.throws(() => parseBackup(json, stores), json);
     }

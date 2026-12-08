@@ -42,6 +42,7 @@ fn builder() -> tauri::Builder<tauri::Wry> {
         ))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -53,16 +54,18 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             commands::check_for_updates,
             commands::copy_to_clipboard,
             commands::export_data,
+            commands::finish_migration,
             commands::import_data,
             commands::launch_picker,
+            commands::notify,
             commands::open_external,
             commands::os_theme,
+            commands::pending_migration,
             commands::picker_input,
             commands::quit,
             commands::set_auto_start,
             commands::set_show_dock_icon,
             commands::show_dock_icon,
-            commands::take_migration,
             commands::take_shared_palettes,
         ])
 }
@@ -79,8 +82,12 @@ fn run_app() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
+                    // On X11 this runs on global-hotkey's thread, and
+                    // registering or unregistering a shortcut from it (the
+                    // picker's Escape) deadlocks against the main thread.
                     if event.state() == ShortcutState::Pressed {
-                        on_shortcut(app, shortcut);
+                        let (app, shortcut) = (app.clone(), *shortcut);
+                        std::thread::spawn(move || on_shortcut(&app, &shortcut));
                     }
                 })
                 .build(),
@@ -101,7 +108,9 @@ fn run_app() {
             if first_run {
                 let _ = Setting::FirstRun.set(app, false);
             }
-            menubar::create(app, first_run, !hidden)?;
+            // Electron users have already been through the welcome screen.
+            let welcome = first_run && !commands::migration_pending(app);
+            menubar::create(app, welcome, !hidden)?;
             tray::install(app)?;
             updater::start(app);
 
@@ -196,6 +205,9 @@ fn run_test_harness(url: String) {
             tauri::WebviewWindowBuilder::new(app, "tests", tauri::WebviewUrl::External(url))
                 .title("Swach tests")
                 .inner_size(1440.0, 900.0)
+                // WebKit throttles a covered window's timers, which times
+                // tests out when other windows sit on top of it.
+                .always_on_top(true)
                 .initialization_script(menubar::init_script())
                 .build()?;
             Ok(())

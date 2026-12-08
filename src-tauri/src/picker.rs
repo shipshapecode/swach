@@ -286,6 +286,8 @@ fn open_magnifier(app: &AppHandle) -> tauri::Result<()> {
             .focused(true)
             .initialization_script(include_str!("magnifier.js"))
             .build()?;
+    #[cfg(target_os = "macos")]
+    cover_menu_bar(&window);
 
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -306,6 +308,25 @@ fn page_cursor(cursor: Point, scale: f64) -> (f64, f64) {
         1.0
     };
     (cursor.x as f64 / scale, cursor.y as f64 / scale)
+}
+
+/// Raises the magnifier over the menu bar and the Dock, which `always_on_top`
+/// stays under, so every pixel on screen can be picked.
+#[cfg(target_os = "macos")]
+fn cover_menu_bar(window: &tauri::WebviewWindow) {
+    /// NSScreenSaverWindowLevel, as hue-hunter's Electron picker used.
+    const SCREEN_SAVER_LEVEL: isize = 1000;
+
+    let target = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(ns_window) = target.ns_window() {
+            let ns_window = ns_window.cast::<objc2::runtime::AnyObject>();
+            // SAFETY: ns_window is this window's live NSWindow, on the main thread.
+            unsafe {
+                let _: () = objc2::msg_send![ns_window, setLevel: SCREEN_SAVER_LEVEL];
+            }
+        }
+    });
 }
 
 fn render(app: &AppHandle, cursor: Point, lens: Lens, center: Color, grid: &[Vec<Color>]) {

@@ -87,9 +87,14 @@ export default class ApplicationRoute extends Route {
       // see the raw write above.
       const settings = entries['storage:settings'];
       if (settings) {
-        this.settings.setProperties(
-          JSON.parse(settings) as Record<string, unknown>
-        );
+        const values = JSON.parse(settings) as Record<string, unknown>;
+        this.settings.setProperties(values);
+
+        // The native side owns this one and would overwrite the migrated
+        // value with its own default.
+        if (typeof values['showDockIcon'] === 'boolean') {
+          this.platform.setShowDockIcon(values['showDockIcon']);
+        }
       }
 
       return migration;

@@ -21,15 +21,20 @@ module('Acceptance | electron migration', function (hooks) {
       JSON.stringify({
         indexedDB: exported,
         localStorage: {
-          'storage:settings': JSON.stringify({ userTheme: 'dark' }),
+          'storage:settings': JSON.stringify({
+            showDockIcon: true,
+            userTheme: 'dark',
+          }),
         },
       })
     );
     const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+    const setShowDockIcon = sinon.stub(platform, 'setShowDockIcon');
 
     await visit('/settings');
 
     assert.true(restoreBackup.calledOnceWithExactly(exported));
+    assert.true(setShowDockIcon.calledOnceWithExactly(true));
     assert.dom('[data-test-settings-select-theme="dark"]').isChecked();
   });
 

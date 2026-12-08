@@ -42,3 +42,12 @@ impl Setting {
         store.save().map_err(|e| e.to_string())
     }
 }
+
+/// Starts each test run from the defaults, so a setting one run changes
+/// can't reach the next.
+#[cfg(feature = "test-harness")]
+pub fn reset(app: &AppHandle) -> Result<(), String> {
+    let store = app.store(FILE).map_err(|e| e.to_string())?;
+    store.clear();
+    store.save().map_err(|e| e.to_string())
+}

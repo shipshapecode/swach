@@ -131,8 +131,17 @@ fn run_app() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Swach");
+        .build(tauri::generate_context!())
+        .expect("error while building Swach")
+        .run(|app, event| {
+            // A Dock click, or opening Swach again from Finder, reopens it.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                menubar::show(app, tray::anchor(app));
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
@@ -180,6 +189,7 @@ pub fn apply_dock_icon(app: &AppHandle, show: bool) {
 fn run_test_harness(url: String) {
     builder()
         .setup(move |app| {
+            settings::reset(app.handle())?;
             let url = url
                 .parse()
                 .map_err(|e| format!("bad test URL {url}: {e}"))?;

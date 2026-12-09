@@ -99,17 +99,24 @@ fn run_app() {
         })
         .setup(move |app| {
             let app = app.handle();
+            // Read before anything saves the store over a file it couldn't load.
+            let store_unreadable = settings::unreadable(app);
+            let migration = commands::Migration::detect(app, store_unreadable);
+            // Electron users have already been through the welcome screen.
+            let migrating = migration.pending();
+            app.manage(migration);
 
             apply_dock_icon(app, Setting::ShowDockIcon.get(app));
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu::build(app)?)?;
 
-            let first_run = Setting::FirstRun.get(app);
-            if first_run {
+            // Also unset when the store couldn't be read, but a store that
+            // exists belongs to someone who has run Swach before.
+            let unset = Setting::FirstRun.get(app);
+            if unset {
                 let _ = Setting::FirstRun.set(app, false);
             }
-            // Electron users have already been through the welcome screen.
-            let welcome = first_run && !commands::migration_pending(app);
+            let welcome = unset && !store_unreadable && !migrating;
             menubar::create(app, welcome, !hidden)?;
             tray::install(app)?;
             updater::start(app);

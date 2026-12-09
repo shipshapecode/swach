@@ -131,7 +131,8 @@ export default class ApplicationRoute extends Route {
   /**
    * Marks the export handled, so a failure isn't retried over data saved
    * since. The user retries by hand instead: the export stays on disk as
-   * swach-migration.imported.json, which Settings > Data restores.
+   * swach-migration.imported.json, or under its old name if renaming it
+   * failed, and Settings > Data restores either.
    */
   private async finishElectronMigration(failure: unknown): Promise<void> {
     await this.platform.finishMigration().catch((error: unknown) => {
@@ -141,7 +142,7 @@ export default class ApplicationRoute extends Route {
     if (failure) {
       console.error('[Migration] Could not load data from Electron:', failure);
       this.flashMessages.danger(
-        'Some colors from the previous version of Swach could not be imported. To try again, restore swach-migration.imported.json from the Swach settings folder in Settings > Data.',
+        'Some colors from the previous version of Swach could not be imported. To try again, restore swach-migration.imported.json, or swach-migration.json if that is missing, from the Swach settings folder in Settings > Data.',
         { sticky: true }
       );
     }

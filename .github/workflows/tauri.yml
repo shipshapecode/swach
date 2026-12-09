@@ -31,13 +31,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # Cached, because a slow Ubuntu mirror once took 30 minutes here.
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev \
-            libclang-dev
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: xvfb libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev libclang-dev
+          version: 1.0
       - run: pnpm install
       - name: Lint Rust
         working-directory: src-tauri

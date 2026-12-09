@@ -66,6 +66,15 @@ module('Unit | Utility | replace-database', function (hooks) {
     assert.deepEqual(await ids(database, 'color'), ['red']);
   });
 
+  test('keeps the existing data when a record has no key', async function (assert) {
+    await assert.rejects(
+      replaceDatabase(database, { palette: [{ id: 'new' }], color: [{}] })
+    );
+
+    assert.deepEqual(await ids(database, 'palette'), ['kept']);
+    assert.deepEqual(await ids(database, 'color'), ['red']);
+  });
+
   test('restores dates and drops computed hex values', function (assert) {
     const [color] = parseBackup(
       JSON.stringify({

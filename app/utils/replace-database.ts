@@ -61,12 +61,20 @@ export function replaceDatabase(
     transaction.onabort = () =>
       reject(transaction.error ?? new Error('The restore was aborted.'));
 
-    for (const name of storeNames) {
-      const store = transaction.objectStore(name);
-      store.clear();
-      for (const record of backup[name] ?? []) {
-        store.add(record);
+    // `add` throws synchronously for a record it can't key, and that alone
+    // doesn't abort the transaction: the queued clears would still commit.
+    try {
+      for (const name of storeNames) {
+        const store = transaction.objectStore(name);
+        store.clear();
+        for (const record of backup[name] ?? []) {
+          store.add(record);
+        }
       }
+    } catch (error) {
+      transaction.onabort = null;
+      transaction.abort();
+      reject(error instanceof Error ? error : new Error(String(error)));
     }
   });
 }

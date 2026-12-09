@@ -11,6 +11,9 @@ pub enum Setting {
     FirstRun,
     /// macOS only: show Swach in the Dock as well as the menu bar.
     ShowDockIcon,
+    /// The Electron export has been imported, even if it couldn't be
+    /// archived afterwards.
+    MigrationImported,
 }
 
 impl Setting {
@@ -18,13 +21,14 @@ impl Setting {
         match self {
             Setting::FirstRun => "firstRunV1",
             Setting::ShowDockIcon => "showDockIcon",
+            Setting::MigrationImported => "migrationImported",
         }
     }
 
     fn default(self) -> bool {
         match self {
             Setting::FirstRun => true,
-            Setting::ShowDockIcon => false,
+            Setting::ShowDockIcon | Setting::MigrationImported => false,
         }
     }
 

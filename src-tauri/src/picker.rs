@@ -5,7 +5,10 @@ use std::time::{Duration, Instant};
 use hue_hunter_sampler::sampler::create_sampler;
 use hue_hunter_sampler::types::{Color, Point};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, WebviewUrl,
+    WebviewWindowBuilder,
+};
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use crate::events::{emit, PickerTarget};
@@ -299,15 +302,33 @@ fn open_magnifier(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The cursor in the page's logical pixels. The macOS and Windows samplers
-/// already report logical coordinates; X11 reports physical ones.
-fn page_cursor(cursor: Point, scale: f64) -> (f64, f64) {
-    let scale = if cfg!(target_os = "linux") {
-        scale
+/// The cursor in the page's logical pixels, measured from the window's
+/// top-left corner in physical pixels first. Absolute logical coordinates
+/// don't line up across monitors with different scales on Windows or X11.
+fn page_cursor(cursor: (f64, f64), origin: PhysicalPosition<i32>, scale: f64) -> (f64, f64) {
+    (
+        (cursor.0 - f64::from(origin.x)) / scale,
+        (cursor.1 - f64::from(origin.y)) / scale,
+    )
+}
+
+/// The cursor in physical desktop pixels. X11 samplers already report them.
+/// macOS reports points, which the window's scale converts. The Windows
+/// sampler divides by the system DPI scale, which is wrong on a monitor with
+/// another scale, so the window asks the OS instead.
+fn physical_cursor(window: &tauri::WebviewWindow, cursor: Point, scale: f64) -> (f64, f64) {
+    let sampled = (f64::from(cursor.x), f64::from(cursor.y));
+    if cfg!(target_os = "macos") {
+        (sampled.0 * scale, sampled.1 * scale)
+    } else if cfg!(windows) {
+        window
+            .cursor_position()
+            .map(|p| (p.x, p.y))
+            .unwrap_or(sampled)
     } else {
-        1.0
-    };
-    (cursor.x as f64 / scale, cursor.y as f64 / scale)
+        let _ = window;
+        sampled
+    }
 }
 
 /// Raises the magnifier over the menu bar and the Dock, which `always_on_top`
@@ -334,17 +355,14 @@ fn render(app: &AppHandle, cursor: Point, lens: Lens, center: Color, grid: &[Vec
         return;
     };
     let scale = window.scale_factor().unwrap_or(1.0);
-    let origin = window
-        .outer_position()
-        .map(|p| p.to_logical::<f64>(scale))
-        .unwrap_or(LogicalPosition::new(0.0, 0.0));
+    let origin = window.outer_position().unwrap_or_default();
 
-    let (x, y) = page_cursor(cursor, scale);
+    let (x, y) = page_cursor(physical_cursor(&window, cursor, scale), origin, scale);
     let position = MagnifierPosition {
         x,
         y,
-        display_x: origin.x,
-        display_y: origin.y,
+        display_x: 0.0,
+        display_y: 0.0,
     };
     let pixels = PixelGrid {
         center_color: center,
@@ -473,14 +491,13 @@ mod tests {
     }
 
     #[test]
-    fn page_cursor_is_logical_at_any_scale() {
-        let cursor = Point { x: 1000, y: 600 };
-        let expected = if cfg!(target_os = "linux") {
-            (500.0, 300.0)
-        } else {
-            (1000.0, 600.0)
-        };
-        assert_eq!(page_cursor(cursor, 2.0), expected);
-        assert_eq!(page_cursor(cursor, 1.0), (1000.0, 600.0));
+    fn page_cursor_is_logical_within_the_window() {
+        // A 200% monitor to the right of a 1920px-wide 100% one.
+        let origin = PhysicalPosition::new(1920, 0);
+        assert_eq!(page_cursor((2000.0, 600.0), origin, 2.0), (40.0, 300.0));
+        assert_eq!(
+            page_cursor((100.0, 50.0), PhysicalPosition::new(0, 0), 1.0),
+            (100.0, 50.0)
+        );
     }
 }

@@ -66,6 +66,9 @@ pub async fn import_data(app: AppHandle) -> Result<Option<String>, String> {
 /// userData folder) before handing over.
 #[tauri::command]
 pub fn pending_migration(app: AppHandle) -> Result<Option<String>, String> {
+    if Setting::MigrationImported.get(&app) {
+        return Ok(None);
+    }
     match std::fs::read_to_string(migration_dir(&app)?.join("swach-migration.json")) {
         Ok(contents) => Ok(Some(contents)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -75,10 +78,15 @@ pub fn pending_migration(app: AppHandle) -> Result<Option<String>, String> {
 
 /// Called once the import has run, whether it worked or not, so an import
 /// that fails is not repeated over data saved since. Only a launch that dies
-/// mid-import reads the export again. The file is renamed rather than
-/// deleted, so Settings > Data can restore it by hand.
+/// mid-import reads the export again.
+///
+/// The settings store records this, because renaming the export can fail
+/// (a read-only folder, or a lock from antivirus on Windows) and a replay
+/// would overwrite colors saved since. The rename is still tried, so the
+/// file reads as handled and Settings > Data can restore it by hand.
 #[tauri::command]
 pub fn finish_migration(app: AppHandle) -> Result<(), String> {
+    Setting::MigrationImported.set(&app, true)?;
     let dir = migration_dir(&app)?;
     std::fs::rename(
         dir.join("swach-migration.json"),
@@ -90,7 +98,8 @@ pub fn finish_migration(app: AppHandle) -> Result<(), String> {
 /// Whether an Electron user is moving over, who has already been through
 /// the welcome screen.
 pub fn migration_pending(app: &AppHandle) -> bool {
-    migration_dir(app).is_ok_and(|dir| dir.join("swach-migration.json").exists())
+    !Setting::MigrationImported.get(app)
+        && migration_dir(app).is_ok_and(|dir| dir.join("swach-migration.json").exists())
 }
 
 fn migration_dir(app: &AppHandle) -> Result<PathBuf, String> {

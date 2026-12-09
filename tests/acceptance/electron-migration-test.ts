@@ -57,6 +57,38 @@ module('Acceptance | electron migration', function (hooks) {
     assert.dom('main').includesText('swach-migration.imported.json');
   });
 
+  test('keeps the current settings when the exported ones are corrupt', async function (assert) {
+    const platform = this.owner.lookup('service:platform') as PlatformService;
+    const data = this.owner.lookup('service:data') as DataService;
+
+    sinon.stub(platform, 'pendingMigration').resolves(
+      JSON.stringify({
+        indexedDB: '{}',
+        localStorage: {
+          'storage:settings': 'not json',
+          'storage:migration-test': '{}',
+        },
+      })
+    );
+    const restoreBackup = sinon.stub(data, 'restoreBackup').resolves();
+    const finishMigration = sinon.stub(platform, 'finishMigration').resolves();
+
+    await visit('/settings');
+
+    assert.notStrictEqual(
+      window.localStorage.getItem('storage:settings'),
+      'not json'
+    );
+    assert.strictEqual(
+      window.localStorage.getItem('storage:migration-test'),
+      null
+    );
+    assert.false(restoreBackup.called);
+    assert.true(finishMigration.calledOnce);
+    assert.dom('[data-test-settings-menu]').exists();
+    assert.dom('main').includesText('swach-migration.imported.json');
+  });
+
   test('boots normally when there is nothing to migrate', async function (assert) {
     const platform = this.owner.lookup('service:platform') as PlatformService;
     const data = this.owner.lookup('service:data') as DataService;

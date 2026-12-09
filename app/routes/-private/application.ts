@@ -90,27 +90,38 @@ export default class ApplicationRoute extends Route {
 
   /**
    * Restores the exported settings before anything reads them, and returns
-   * the colors and palettes to restore once Orbit is ready.
+   * the colors and palettes to restore once Orbit is ready. Throws without
+   * writing anything if a stored setting is not valid JSON, since
+   * ember-local-storage would throw on every later read of it.
    */
   private applyElectronSettings(json: string): string | undefined {
     const migration = JSON.parse(json) as ElectronMigration;
-
     const entries = migration.localStorage ?? {};
+
+    const parsed = new Map<string, Record<string, unknown>>();
+    for (const [key, value] of Object.entries(entries)) {
+      if (!key.startsWith('storage:')) continue;
+      const stored = JSON.parse(value) as unknown;
+      if (typeof stored !== 'object' || stored === null) {
+        throw new Error(`${key} is not a stored object.`);
+      }
+      parsed.set(key, stored as Record<string, unknown>);
+    }
+
     for (const [key, value] of Object.entries(entries)) {
       window.localStorage.setItem(key, value);
     }
 
     // ember-local-storage caches storage objects, so a loaded one would not
     // see the raw write above.
-    const settings = entries['storage:settings'];
+    const settings = parsed.get('storage:settings');
     if (settings) {
-      const values = JSON.parse(settings) as Record<string, unknown>;
-      this.settings.setProperties(values);
+      this.settings.setProperties(settings);
 
       // The native side owns this one and would overwrite the migrated
       // value with its own default.
-      if (typeof values['showDockIcon'] === 'boolean') {
-        this.platform.setShowDockIcon(values['showDockIcon']);
+      if (typeof settings['showDockIcon'] === 'boolean') {
+        this.platform.setShowDockIcon(settings['showDockIcon']);
       }
     }
 

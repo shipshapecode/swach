@@ -9,6 +9,7 @@ export type PickerTarget = 'global' | 'contrastBg' | 'contrastFg';
 
 interface NativeEvents {
   changeColor: [color: string];
+  exportMigration: [];
   openContrastChecker: [];
   openSharedPalette: [query: string];
   pickContrastBgColor: [color: string];
@@ -34,6 +35,7 @@ interface NativeCommands {
   set_show_dock_icon: { args: { show: boolean }; returns: void };
   show_dock_icon: { args: void; returns: boolean };
   take_shared_palettes: { args: void; returns: string[] | null };
+  write_migration: { args: { json: string }; returns: void };
 }
 
 type Command = keyof NativeCommands;
@@ -44,6 +46,8 @@ interface NativeBridge {
   editMenu: boolean;
   /** Whether the webview shows the web Notification API's notifications. */
   webNotifications: boolean;
+  /** Whether this is the Electron app, which leaves its data for Tauri. */
+  exportsMigration: boolean;
   call<C extends Command>(
     command: C,
     args: NativeCommands[C]['args']
@@ -55,6 +59,7 @@ const tauriBridge = (os: NativeOs): NativeBridge => ({
   os,
   editMenu: os === 'darwin',
   webNotifications: false,
+  exportsMigration: false,
   call: (command, args) => invoke(command, args ?? {}),
   listen(event, handler) {
     let stopped = false;
@@ -100,6 +105,7 @@ const electronMessages: {
   set_show_dock_icon: ({ show }) => ['setShowDockIcon', show],
   show_dock_icon: () => ['getStoreValue', 'showDockIcon'],
   take_shared_palettes: () => null,
+  write_migration: ({ json }) => ['writeMigration', json],
 };
 
 const electronReplies = new Set<Command>([
@@ -116,6 +122,7 @@ const electronBridge = (
   os: api.platform,
   editMenu: true,
   webNotifications: true,
+  exportsMigration: true,
   call<C extends Command>(command: C, args: NativeCommands[C]['args']) {
     const message = electronMessages[command](args);
 
@@ -156,6 +163,7 @@ export default class PlatformService extends Service {
   readonly isNative = isNativeApp;
   readonly os = nativeOs;
   readonly hasEditMenu = bridge?.editMenu ?? false;
+  readonly exportsMigration = bridge?.exportsMigration ?? false;
 
   on<E extends keyof NativeEvents>(
     event: E,
@@ -181,6 +189,11 @@ export default class PlatformService extends Service {
 
   exportData(json: string): void {
     this.#fire('export_data', { json });
+  }
+
+  /** Leaves everything for the Tauri app, in the Electron app only. */
+  writeMigration(json: string): void {
+    this.#fire('write_migration', { json });
   }
 
   getAppVersion(): Promise<string> {

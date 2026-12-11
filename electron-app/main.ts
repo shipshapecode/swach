@@ -15,6 +15,7 @@ import { setupUpdateServer } from './src/auto-update.js';
 import { noUpdatesAvailableDialog } from './src/dialogs.js';
 import handleFileUrls from './src/handle-file-urls.js';
 import { setupEventHandlers } from './src/ipc-events.js';
+import { setupMigrationExport } from './src/migration.js';
 import {
   registerKeyboardShortcuts,
   setupContextMenu,
@@ -274,9 +275,11 @@ Hidden=false
   });
 });
 
+setupMigrationExport(mb);
+
 // Auto update on macOS/Windows (Linux uses Snapcraft)
 if (!isDev && (process.platform === 'darwin' || process.platform === 'win32')) {
-  const autoUpdater = setupUpdateServer(mb.app);
+  const autoUpdater = setupUpdateServer(mb);
   ipcMain.on('checkForUpdates', () => {
     // eslint-disable-next-line @typescript-eslint/no-misused-promises
     autoUpdater.once('update-not-available', noUpdatesAvailableDialog);

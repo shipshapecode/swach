@@ -13,6 +13,8 @@ import type DataService from '../../services/data.ts';
 import type PlatformService from '../../services/platform.ts';
 import type Session from '../../services/session.ts';
 import type { SettingsStorage } from '../../storages/settings.ts';
+import { getDBOpenRequest } from '../../utils/get-db-open-request.ts';
+import { buildMigrationExport } from '../../utils/migration-export.ts';
 
 const dataModels = import.meta.glob('../../data-models/*.{js,ts}', {
   eager: true,
@@ -75,6 +77,37 @@ export default class ApplicationRoute extends Route {
     }
 
     await this.data.synchronize();
+
+    if (this.platform.exportsMigration && !isTesting()) {
+      this.platform.on('exportMigration', () => void this.exportForTauri());
+      void this.exportForTauri();
+    }
+  }
+
+  /**
+   * Leaves everything for the Tauri app that replaces this Electron one. It
+   * runs at launch, and again when the main process asks before quitting or
+   * installing the update, so the export holds the latest changes.
+   */
+  private async exportForTauri(): Promise<void> {
+    try {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = getDBOpenRequest();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () =>
+          reject(request.error ?? new Error('open failed'));
+      });
+
+      try {
+        this.platform.writeMigration(
+          await buildMigrationExport(database, window.localStorage)
+        );
+      } finally {
+        database.close();
+      }
+    } catch (error) {
+      console.error('[Migration] Could not export for the new app:', error);
+    }
   }
 
   /**

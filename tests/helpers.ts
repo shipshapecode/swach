@@ -1,5 +1,6 @@
 import { getContext, settled } from '@ember/test-helpers';
 import { animationsSettled } from 'ember-animated/test-support';
+import resetStorages from 'ember-local-storage/test-support/reset-storage';
 import { waitForSource } from 'ember-orbit/test-support/index';
 
 import type Owner from '@ember/owner';
@@ -69,5 +70,8 @@ export function resetStorage(
     await bucket?.clear();
 
     self.localStorage.removeItem('storage:settings');
+    // ember-local-storage caches storage objects, so a value one test sets
+    // would otherwise reach the next.
+    resetStorages();
   });
 }

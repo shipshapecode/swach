@@ -10,6 +10,8 @@ import type { InitializedRecord, RecordIdentity } from '@orbit/records';
 
 import type Palette from '../data-models/palette.ts';
 import type Session from '../services/session.ts';
+import { getDBOpenRequest } from '../utils/get-db-open-request.ts';
+import { parseBackup, replaceDatabase } from '../utils/replace-database.ts';
 
 export default class DataService extends Service {
   @orbit dataCoordinator!: Coordinator;
@@ -127,6 +129,41 @@ export default class DataService extends Service {
         duplicateColorHistoryPalettes.map((p) => t.removeRecord(p))
       );
     }
+  }
+
+  /**
+   * Replaces local data with a backup made by Settings > Data, or with the
+   * `indexedDB` part of an Electron migration export, then loads it into the
+   * store.
+   */
+  async restoreBackup(json: string): Promise<void> {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = getDBOpenRequest();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('open failed'));
+    });
+
+    try {
+      const backup = parseBackup(json, Array.from(database.objectStoreNames));
+      const records = Object.keys(this.store.schema.models).flatMap(
+        (type) => (backup[type] ?? []) as InitializedRecord[]
+      );
+
+      // Rejects records the app could not load, before anything is replaced:
+      // once saved, they would fail every launch's `activate`.
+      await this.store.fork().sync((t) => records.map((r) => t.addRecord(r)));
+
+      await replaceDatabase(database, backup);
+    } finally {
+      database.close();
+    }
+
+    const backup = this.dataCoordinator.getSource<IndexedDBSource>('backup');
+    const records = await backup.query<InitializedRecord[]>((q) =>
+      q.findRecords()
+    );
+
+    await this.store.sync((t) => records.map((r) => t.addRecord(r)));
   }
 
   async reset(): Promise<void> {

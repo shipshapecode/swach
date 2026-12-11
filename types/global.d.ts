@@ -32,7 +32,8 @@ declare module '@glint/environment-ember-loose/registry' {
 
 declare global {
   interface Window {
-    electronAPI: {
+    __SWACH_NATIVE__?: { os: 'darwin' | 'linux' | 'win32' };
+    electronAPI?: {
       platform: 'darwin' | 'linux' | 'win32';
       ipcRenderer: {
         send: (channel: string, ...args: any[]) => void;

@@ -1,0 +1,43 @@
+[package]
+name = "swach"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[features]
+# Lets the binary open a testem URL in a window with IPC access. Test builds only.
+test-harness = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+hue-hunter-sampler = { path = "../node_modules/hue-hunter/rust-sampler" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-store = "2"
+tauri-plugin-updater = "2"
+tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+hue-hunter-sampler = { path = "../node_modules/hue-hunter/rust-sampler", features = ["wayland"] }
+ksni = "0.3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"

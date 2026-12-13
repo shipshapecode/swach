@@ -14,12 +14,13 @@ import pkg from '../package.json';
 import { setupUpdateServer } from './src/auto-update.js';
 import { noUpdatesAvailableDialog } from './src/dialogs.js';
 import handleFileUrls from './src/handle-file-urls.js';
-import { setupEventHandlers } from './src/ipc-events.js';
+import { setupEventHandlers, type StoreSchema } from './src/ipc-events.js';
 import {
   registerKeyboardShortcuts,
   setupContextMenu,
   setupMenu,
 } from './src/shortcuts.js';
+import { showSwach3Notice } from './src/swach-3-notice.js';
 
 // __dirname in ESM
 const __filename = fileURLToPath(import.meta.url);
@@ -30,10 +31,11 @@ init({
   release: `v${pkg.version}`,
 });
 
-const store = new Store({
+const store = new Store<StoreSchema>({
   defaults: {
     firstRunV1: true,
     showDockIcon: false,
+    swach3NoticeDismissed: false,
   },
 });
 
@@ -214,6 +216,8 @@ mb.on('after-create-window', () => {
 });
 
 mb.on('ready', () => {
+  void showSwach3Notice(store);
+
   ipcMain.on('enableDisableAutoStart', (event, openAtLogin) => {
     // Only allow auto-start in production
     if (!isDev) {

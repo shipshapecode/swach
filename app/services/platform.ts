@@ -22,13 +22,11 @@ interface NativeCommands {
   check_for_updates: { args: void; returns: void };
   copy_to_clipboard: { args: { text: string }; returns: void };
   export_data: { args: { json: string }; returns: void };
-  finish_migration: { args: void; returns: void };
   import_data: { args: void; returns: string | null };
   launch_picker: { args: { target: PickerTarget }; returns: void };
   notify: { args: { title: string; body: string }; returns: void };
   open_external: { args: { url: string }; returns: void };
   os_theme: { args: void; returns: OsTheme };
-  pending_migration: { args: void; returns: string | null };
   quit: { args: void; returns: void };
   set_auto_start: { args: { enabled: boolean }; returns: void };
   set_show_dock_icon: { args: { show: boolean }; returns: void };
@@ -82,7 +80,6 @@ const electronMessages: {
   check_for_updates: () => ['checkForUpdates'],
   copy_to_clipboard: ({ text }) => ['copyColorToClipboard', text],
   export_data: ({ json }) => ['exportData', json],
-  finish_migration: () => null,
   import_data: () => ['importData'],
   launch_picker: ({ target }) => [
     {
@@ -94,7 +91,6 @@ const electronMessages: {
   notify: () => null,
   open_external: ({ url }) => ['open-external', url],
   os_theme: () => ['getShouldUseDarkColors'],
-  pending_migration: () => null,
   quit: () => ['exitApp'],
   set_auto_start: ({ enabled }) => ['enableDisableAutoStart', enabled],
   set_show_dock_icon: ({ show }) => ['setShowDockIcon', show],
@@ -225,20 +221,6 @@ export default class PlatformService extends Service {
 
   setShowDockIcon(show: boolean): void {
     this.#fire('set_show_dock_icon', { show });
-  }
-
-  /**
-   * The data the last Electron release exported for this app, as
-   * `{ indexedDB, localStorage }` JSON, until `finishMigration` is called.
-   */
-  pendingMigration(): Promise<string | null> {
-    if (!bridge) return Promise.resolve(null);
-
-    return bridge.call('pending_migration', undefined);
-  }
-
-  finishMigration(): Promise<void> {
-    return this.#call('finish_migration', undefined);
   }
 
   /**

@@ -2,17 +2,12 @@
 export type Backup = Record<string, unknown[]>;
 
 /**
- * Reads a Settings > Data backup, or the `indexedDB` part of an Electron
- * migration export, into the records the database holds. Throws unless it
+ * Reads a Settings > Data backup into the records the database holds. Throws unless it
  * has records for at least one of `storeNames`, so a file that isn't a
  * backup is never restored.
  */
 export function parseBackup(json: string, storeNames: string[]): Backup {
-  let backup = JSON.parse(json) as unknown;
-
-  if (isObject(backup) && typeof backup['indexedDB'] === 'string') {
-    backup = JSON.parse(backup['indexedDB']) as unknown;
-  }
+  const backup = JSON.parse(json) as unknown;
 
   if (
     !isObject(backup) ||

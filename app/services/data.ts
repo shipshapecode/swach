@@ -132,9 +132,8 @@ export default class DataService extends Service {
   }
 
   /**
-   * Replaces local data with a backup made by Settings > Data, or with the
-   * `indexedDB` part of an Electron migration export, then loads it into the
-   * store.
+   * Replaces local data with a backup made by Settings > Data, then loads it
+   * into the store.
    */
   async restoreBackup(json: string): Promise<void> {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {

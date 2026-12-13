@@ -3,7 +3,7 @@
   "productName": "Swach",
   "mainBinaryName": "Swach",
   "version": "../package.json",
-  "identifier": "com.electron.swach",
+  "identifier": "io.swach.Swach",
   "build": {
     "beforeBuildCommand": "pnpm build:native",
     "beforeDevCommand": "pnpm start:native",

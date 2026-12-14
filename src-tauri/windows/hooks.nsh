@@ -9,6 +9,10 @@
       Quit
     ${EndIf}
     ExecWait '"$LOCALAPPDATA\Swach\Update.exe" --uninstall -s'
+    ; Squirrel can't delete its own Update.exe, and leaves it and the app
+    ; folder for a later run that never comes.
+    Sleep 2000
+    RMDir /r "$LOCALAPPDATA\Swach"
     SetOutPath $INSTDIR
   ${EndIf}
 !macroend

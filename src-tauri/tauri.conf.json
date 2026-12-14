@@ -30,7 +30,12 @@
     ],
     "shortDescription": "A robust color management tool for the modern age.",
     "targets": "all",
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
   },
   "plugins": {
     "deep-link": {

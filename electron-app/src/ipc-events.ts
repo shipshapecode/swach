@@ -8,10 +8,7 @@ import { type Menubar } from 'menubar';
 import { launchPicker } from './color-picker';
 import { restartDialog } from './dialogs';
 
-function setupEventHandlers(
-  mb: Menubar,
-  store: Store<{ firstRunV1: boolean; showDockIcon: boolean }>
-) {
+function setupEventHandlers(mb: Menubar, store: Store<StoreSchema>) {
   ipcMain.on('copyColorToClipboard', (_channel, color: string) => {
     clipboard.writeText(color);
   });
@@ -79,6 +76,12 @@ function setupEventHandlers(
     store.set('showDockIcon', showDockIcon);
     await restartDialog();
   });
+}
+
+export interface StoreSchema {
+  firstRunV1: boolean;
+  showDockIcon: boolean;
+  swach3NoticeDismissed: boolean;
 }
 
 export { setupEventHandlers };

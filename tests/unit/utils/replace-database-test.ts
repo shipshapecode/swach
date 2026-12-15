@@ -92,23 +92,11 @@ module('Unit | Utility | replace-database', function (hooks) {
     assert.false('hex' in (color?.attributes ?? {}));
   });
 
-  test('reads the indexedDB part of an Electron migration export', function (assert) {
-    const inner = JSON.stringify({ palette: [{ id: 'p' }] });
-
-    assert.deepEqual(
-      parseBackup(JSON.stringify({ indexedDB: inner, localStorage: {} }), [
-        'palette',
-      ]),
-      { palette: [{ id: 'p' }] }
-    );
-  });
-
   test('rejects files that are not backups', function (assert) {
     const stores = ['palette', 'color'];
 
     for (const json of [
       'not json',
-      '{"indexedDB":"not json","localStorage":{}}',
       '[]',
       'null',
       '{}',

@@ -54,13 +54,11 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             commands::check_for_updates,
             commands::copy_to_clipboard,
             commands::export_data,
-            commands::finish_migration,
             commands::import_data,
             commands::launch_picker,
             commands::notify,
             commands::open_external,
             commands::os_theme,
-            commands::pending_migration,
             commands::picker_input,
             commands::quit,
             commands::set_auto_start,
@@ -99,24 +97,14 @@ fn run_app() {
         })
         .setup(move |app| {
             let app = app.handle();
-            // Read before anything saves the store over a file it couldn't load.
-            let store_unreadable = settings::unreadable(app);
-            let migration = commands::Migration::detect(app, store_unreadable);
-            // Electron users have already been through the welcome screen.
-            let migrating = migration.pending();
-            app.manage(migration);
-
             apply_dock_icon(app, Setting::ShowDockIcon.get(app));
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu::build(app)?)?;
 
-            // Also unset when the store couldn't be read, but a store that
-            // exists belongs to someone who has run Swach before.
-            let unset = Setting::FirstRun.get(app);
-            if unset {
+            let welcome = Setting::FirstRun.get(app);
+            if welcome {
                 let _ = Setting::FirstRun.set(app, false);
             }
-            let welcome = unset && !store_unreadable && !migrating;
             menubar::create(app, welcome, !hidden)?;
             tray::install(app)?;
             updater::start(app);

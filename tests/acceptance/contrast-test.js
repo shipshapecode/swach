@@ -59,7 +59,7 @@ module('Acceptance | contrast', function (hooks) {
 
     await waitForAll();
 
-    // Additional wait for Electron environment
+    // Additional wait for the native webviews
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     // Wait for the background color to update and score to recalculate

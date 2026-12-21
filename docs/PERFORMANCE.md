@@ -135,7 +135,7 @@ Warning: frame took 61ms (target: 50ms)
 
 To see these stats during development:
 
-1. Run `pnpm start:electron`
+1. Run `pnpm tauri dev`
 2. Check the terminal output
 3. Look for "Sampling at X FPS" messages
 

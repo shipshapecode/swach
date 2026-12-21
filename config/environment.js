@@ -4,8 +4,8 @@ module.exports = function (environment) {
   const ENV = {
     modulePrefix: 'Swach',
     environment,
-    rootURL: process.env.EMBER_CLI_ELECTRON ? '' : '/',
-    locationType: process.env.EMBER_CLI_ELECTRON ? 'hash' : 'history',
+    rootURL: process.env.SWACH_NATIVE ? '' : '/',
+    locationType: process.env.SWACH_NATIVE ? 'hash' : 'history',
     EmberENV: {
       EXTEND_PROTOTYPES: false,
       FEATURES: {

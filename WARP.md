@@ -4,19 +4,19 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 ## About Swach
 
-Swach is a modern color palette manager built as a menubar/system tray Electron app with an Ember.js frontend. It features color picking with a pixel-perfect magnifier (powered by the hue-hunter package), palette management, contrast checking, and cloud sync.
+Swach is a modern color palette manager built as a menubar/system tray Tauri app with an Ember.js frontend. It features color picking with a pixel-perfect magnifier (powered by the hue-hunter package), palette management, contrast checking, and cloud sync.
 
 ## Common Commands
 
 ### Development
 - `pnpm start` - Start Ember web app only (dev server at http://localhost:4200)
-- `pnpm start:electron` - Start Electron app with hot-reload
+- `pnpm tauri dev` - Start the Tauri app with hot-reload
 
 ### Testing
 - `ember test` - Run Ember tests once
 - `ember test --server` - Run Ember tests in watch mode
 - `pnpm test:ember` - Build and run Ember tests in CI mode
-- `pnpm test:electron` - Build, package, and run Electron tests
+- `pnpm test:tauri` - Build the Tauri app with the test harness and run the Ember tests inside its webview
 
 ### Linting & Formatting
 - `pnpm lint` - Run all linters (JS, CSS, templates, types)
@@ -24,8 +24,7 @@ Swach is a modern color palette manager built as a menubar/system tray Electron 
 - `pnpm format` - Format code with Prettier
 
 ### Building & Packaging
-- `pnpm package` - Package Electron app for current platform (creates app bundle)
-- `pnpm make` - Create distributable packages (DMG, deb, etc.) for current platform
+- `pnpm tauri build` - Build installers for the current platform into `src-tauri/target/release/bundle/`
 
 ### Release
 - `release-it` - Interactive release process (tags, changelog, push)
@@ -35,46 +34,25 @@ Swach is a modern color palette manager built as a menubar/system tray Electron 
 ### Tech Stack
 - **Frontend**: Ember.js with Embroider (modern build system), TypeScript, Tailwind CSS v4
 - **Build Tool**: Vite (via @embroider/vite for fast dev and optimized production)
-- **Desktop**: Electron with Electron Forge (menubar app using `menubar` package)
+- **Desktop**: Tauri 2 (`src-tauri/`), a Rust menubar/tray app around the Ember webview
 - **Data Layer**: Orbit.js (client-side ORM with sync strategies)
 - **Storage**: IndexedDB (local), AWS Cognito + API Gateway (cloud sync)
 - **Color Picker**: hue-hunter package (cross-platform magnifying color picker with Rust-powered pixel sampling)
 
-### Ember + Electron Integration
+### Ember + Tauri Integration
 
-The app works in two modes, controlled by the `EMBER_CLI_ELECTRON` environment variable:
+The app works in two modes, controlled by the `SWACH_NATIVE` environment variable:
 
-**Electron Mode** (`EMBER_CLI_ELECTRON=true`):
-- Router uses `hash` location type (for file:// protocol)
+**Native Mode** (`SWACH_NATIVE=true`, set by `pnpm build:native` and `pnpm start:native`):
+- Router uses `hash` location type
 - Root URL is `''` (empty string)
-- App is packaged and loaded from local files
 
 **Web Mode** (default):
 - Router uses `history` location type
 - Root URL is `/`
 - App runs on Vite dev server (http://localhost:4200)
 
-Configuration logic is in `config/environment.js`.
-
-### Build Pipeline
-
-1. **Development** (`pnpm start:electron`):
-   - Ember app served by Vite dev server on localhost:4200
-   - Electron loads the dev server URL
-   - Hot module replacement (HMR) enabled
-   - Main process and preload scripts compiled by Forge's Vite plugin
-
-2. **Production** (`pnpm package` or `pnpm make`):
-   - Sets `EMBER_CLI_ELECTRON=true` environment variable
-   - Builds hue-hunter Rust sampler binary
-   - Ember renderer built by Embroider + Vite
-   - Electron main process built (`electron-app/main.ts`)
-   - Preload scripts built (`electron-app/src/preload.ts`)
-   - hue-hunter sampler binary included as `extraResource` in forge config
-   - Everything bundled into ASAR archive
-
-Forge config: `forge.config.ts`
-Vite configs: `vite.renderer.config.ts`, `vite.main.config.ts`, `vite.preload.config.ts`
+Configuration logic is in `config/environment.js`. Tauri runs `build:native` before a build and `start:native` before `tauri dev` (`src-tauri/tauri.conf.json`). Vite config: `vite.config.ts`.
 
 ### Data Architecture (Orbit.js)
 
@@ -105,30 +83,25 @@ Coordinate data flow between sources. Key strategies:
 
 **Important**: Relationships are tracked via the `colorOrder` array attribute on palettes (workaround until Orbit supports ordered relationships). When working with palette colors, respect this order array rather than the `colors` relationship alone.
 
-### Electron Architecture
+### Tauri Architecture
 
-**Main Process** (`electron-app/main.ts`):
-- Creates menubar app using `menubar` package
-- Manages window lifecycle and IPC events
-- Handles deep linking via `swach://` protocol
-- First-run detection with electron-store
-- Platform-specific icon paths
+**Rust side** (`src-tauri/src/`):
+- `main.rs` - App setup, plugins, global shortcuts, deep links (`swach://`)
+- `menubar.rs` / `tray.rs` - The menubar or tray window
+- `commands.rs` - Commands the Ember app invokes
+- `picker.rs` - Color picker windows, using hue-hunter's Rust sampler (`hue-hunter-sampler` crate) and its prebuilt magnifier page
+- `settings.rs` - Native settings stored with tauri-plugin-store
+- `updater.rs` - Background update checks against `latest.json` on the latest GitHub release
 
-**IPC Events** (`electron-app/src/ipc-events.ts`):
-- Bidirectional communication between main and renderer
-- Color picker integration
-- Settings management (dock icon, auto-start)
-- Export/import functionality
+**Ember side**: `app/services/platform.ts` is the only code that calls Tauri. It types every command and event.
 
 **Color Picker**:
-- Uses the `hue-hunter` npm package (https://github.com/RobbieTheWagner/hue-hunter)
-- Provides magnifying glass interface with Rust-powered pixel sampling
-- Platform-specific implementations:
+- Uses the `hue-hunter` package (https://github.com/RobbieTheWagner/hue-hunter)
+- Platform-specific sampling:
   - macOS: Core Graphics APIs
   - Linux X11: XGetImage/XGetPixel (native, no deps)
   - Linux Wayland: XDG Portal + PipeWire (persistent token saved to `~/.local/share/hue-hunter/screencast-token`)
   - Windows: GDI GetPixel API
-- Integration: `electron-app/src/color-picker.ts` uses `ColorPicker` class from hue-hunter
 - Color naming via `color-name-list` and `nearest-color` packages
 
 ### Authentication & Cloud Sync
@@ -151,7 +124,7 @@ Coordinate data flow between sources. Key strategies:
 ### Component Structure
 
 **Key Components** (`app/components/`):
-- Color picker integration (launches hue-hunter picker via IPC)
+- Color picker integration (launches the picker through the platform service)
 - Palette management (create, edit, delete, reorder)
 - Color contrast checker
 - Settings panels (cloud, data management)
@@ -178,18 +151,17 @@ Coordinate data flow between sources. Key strategies:
 - QUnit + ember-qunit
 - Integration and unit tests
 - Test selectors via ember-test-selectors
-- Testem for test running (Chrome in CI, Electron for electron-specific tests)
+- Testem for test running (Chrome via `testem.cjs`, the Tauri webview via `testem-tauri.cjs`)
 
 
 ## Important Notes
 
-### EMBER_CLI_ELECTRON Environment Variable
-This is the critical flag that switches between web and Electron modes. Always set it to `true` when packaging/building for Electron. Already configured in `package.json` scripts for `package` and `make` commands.
+### SWACH_NATIVE Environment Variable
+This flag switches between web and native modes. The `build:native` and `start:native` scripts set it, and Tauri runs them.
 
 ### hue-hunter Color Picker
-- Built via `pnpm build:hue-hunter` (automatically called by `package` and `make` commands)
-- Binary location: `node_modules/hue-hunter/rust-sampler/target/release/hue-hunter-sampler[.exe]`
-- Bundled to production as `extraResource` in `forge.config.ts`
+- The Rust sampler is compiled into the Tauri binary as the `hue-hunter-sampler` crate (`src-tauri/Cargo.toml`)
+- The magnifier page is copied from `node_modules/hue-hunter/.vite/renderer` into `dist/magnifier` by `vite.config.ts`
 - See hue-hunter README for Rust sampler details: https://github.com/RobbieTheWagner/hue-hunter
 
 ### Linux Platform Considerations
@@ -197,22 +169,21 @@ This is the critical flag that switches between web and Electron modes. Always s
 - X11: Native direct capture (fast, no deps)
 - Wayland: PipeWire + Portal (requires permission on first use, token saved to `~/.local/share/hue-hunter/screencast-token`)
 - Build dependencies: `libx11-dev`, `libpipewire-0.3-dev` (see hue-hunter README)
-- Runtime: `libxcb1`, `libxrandr2`, `libdbus-1-3` auto-installed with .deb package
+- Tauri build dependencies: see the Linux step in `.github/workflows/tauri.yml`
 
 ### Code Signing & Notarization
-- macOS: Conditional based on `APPLE_ID` and `APPLE_ID_PASSWORD` env vars
-- Skip with `SKIP_CODESIGN=true` (used in CI tests)
-- Windows: Squirrel installer is shipped unsigned (no Windows code signing certificate)
-- Configured in `forge.config.ts`
+- macOS: release builds are signed and notarized by `tauri-apps/tauri-action` in `.github/workflows/release.yml` (`APPLE_CERTIFICATE`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`)
+- Updates are signed with `TAURI_SIGNING_PRIVATE_KEY`; the public key is in `src-tauri/tauri.conf.json`
+- Windows: the NSIS installer is shipped unsigned. Its hook in `src-tauri/windows/hooks.nsh` removes Swach 2 (Electron) first
 
 ### Package Manager
 - Uses **pnpm** (v10.27.0)
-- Node.js >= 22 required
+- Node.js >= 24 required
 - pnpm patches applied for ember-local-storage and object-inspect
 
 ### Sentry Error Tracking
-- Integrated in both Ember renderer and Electron main/renderer processes
-- Initialized in `app/app.ts` and `electron-app/main.ts`
+- Integrated in the Ember app with `@sentry/ember`
+- Initialized in `app/app.ts`
 - Uses release version from `package.json`
 
 ### Color History Palette
@@ -224,12 +195,10 @@ The `SCHEMA_VERSION` in `config/environment.js` can be incremented to trigger mi
 ## File Organization
 
 - `app/` - Ember application code (components, routes, services, models, styles)
-- `electron-app/` - Electron main process, IPC handlers, color picker integration
-- `electron-app/src/color-picker.ts` - Color picker integration using hue-hunter
+- `src-tauri/` - Tauri app: Rust source, config, icons, Windows installer hooks
 - `config/` - Ember environment configuration
 - `tests/` - Ember test suite
 - `public/` - Static assets (copied to build output)
 - `patches/` - pnpm patches for dependencies
-- `forge.config.ts` - Electron Forge configuration (makers, packager, plugins)
 - `ember-cli-build.js` - Ember CLI build configuration (legacy, mostly unused with Embroider)
-- `vite.*.config.ts` - Vite configurations for different build targets
+- `vite.config.ts` - Vite configuration for the Ember app

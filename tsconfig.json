@@ -1,14 +1,6 @@
 {
   "extends": "@ember/app-tsconfig",
-  "include": [
-    "app",
-    "tests",
-    "types",
-    "forge.config.ts",
-    "forge.env.d.ts",
-    "vite.*.config.ts"
-  ],
-  "references": [{ "path": "./electron-app" }],
+  "include": ["app", "tests", "types", "vite.config.ts"],
   "compilerOptions": {
     "allowJs": true,
     "paths": {

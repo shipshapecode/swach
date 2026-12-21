@@ -2,7 +2,7 @@
 
 [![Linting](https://github.com/shipshapecode/swach/actions/workflows/lint.yml/badge.svg)](https://github.com/shipshapecode/swach/actions/workflows/lint.yml)
 [![Ember](https://github.com/shipshapecode/swach/actions/workflows/ember.yml/badge.svg)](https://github.com/shipshapecode/swach/actions/workflows/ember.yml)
-[![Electron](https://github.com/shipshapecode/swach/actions/workflows/electron.yml/badge.svg)](https://github.com/shipshapecode/swach/actions/workflows/electron.yml)
+[![Tauri](https://github.com/shipshapecode/swach/actions/workflows/tauri.yml/badge.svg)](https://github.com/shipshapecode/swach/actions/workflows/tauri.yml)
 
 Swach is a modern color palette manager.
 
@@ -56,35 +56,19 @@ sudo apk add libxcb libxrandr dbus grim
 
 ## Architecture
 
-Swach is built using a modern stack that combines Ember.js with Electron:
+Swach is an Ember.js app inside a [Tauri](https://tauri.app/) shell:
 
-- **Ember.js** - Frontend framework using Embroider (modern build system)
-- **Vite** - Fast build tool used by Embroider for development and production builds
-- **Electron Forge** - Complete toolchain for building, packaging, and distributing Electron apps
-- **TypeScript** - Type safety across the entire codebase
+- **Ember.js** with Embroider and Vite (`vite.config.ts`) builds the interface into `dist/`.
+- **Tauri** (`src-tauri/`) is the Rust side. It runs the menu bar or tray window, the color picker through hue-hunter's sampler, settings, auto start and updates.
+- **`app/services/platform.ts`** is the only part of the Ember app that calls into Tauri.
 
-### Build System Integration
-
-The build system works as follows:
-
-1. **Ember + Embroider + Vite**: The Ember app is built using Embroider's Vite integration (`@embroider/vite`), which provides fast hot-reload in development and optimized production builds.
-
-2. **Electron Forge + Vite Plugin**: Electron Forge uses its Vite plugin to:
-   - Build the main process (`electron-app/src/main.ts`)
-   - Build the preload script (`electron-app/src/preload.ts`)
-   - Build the renderer process (the Ember app) using the Embroider Vite config
-
-3. **Environment Configuration**: The app detects when it's running in Electron vs web by checking the `EMBER_CLI_ELECTRON` environment variable, which affects:
-   - Router location type (`hash` for Electron, `history` for web)
-   - Root URL (`''` for Electron, `'/'` for web)
-   - Asset loading strategies
+Setting `SWACH_NATIVE=true` builds the Ember app for Tauri. It switches the router to `hash` location and the root URL to `''`.
 
 ## Running / Development
 
-### Electron Development
+### Desktop app
 
-- `pnpm start:electron` - Starts Electron with hot-reload pointing to Vite dev server
-- The Ember app runs on `http://localhost:4200` and Electron loads it via the dev server
+- `pnpm tauri dev` - Starts the Ember dev server and opens Swach in Tauri with hot-reload
 
 ### Web Development
 
@@ -92,34 +76,21 @@ The build system works as follows:
 - Visit your app at [http://localhost:4200](http://localhost:4200).
 - Visit your tests at [http://localhost:4200/tests](http://localhost:4200/tests).
 
-### Running Tests
-
-- `ember test`
-- `ember test --server`
-
 ### Linting
 
 - `pnpm lint`
 - `pnpm lint:fix`
 
-### Building / Packaging
+### Testing
 
-#### Testing
+- `pnpm test:ember` - Builds and runs the Ember tests in Chrome
+- `pnpm test:tauri` - Runs the same tests inside the Tauri webview
 
-- `pnpm test:ember` - Builds and runs Ember tests
-- `pnpm test:electron` - Builds and packages Electron, then runs Electron-specific tests
+### Building
 
-#### Production Electron Builds
+- `pnpm tauri build` - Builds the installers for the current platform into `src-tauri/target/release/bundle/`
 
-- `pnpm package` - Packages the Electron app for the current platform (sets `EMBER_CLI_ELECTRON=true`)
-- `pnpm make` - Creates distributable packages (DMG, deb, etc.) for the current platform (sets `EMBER_CLI_ELECTRON=true`)
-
-The production builds work by:
-
-1. Electron Forge builds the Ember renderer using Vite with `EMBER_CLI_ELECTRON=true`
-2. This enables hash routing and proper asset paths for file-based loading
-3. The main and preload processes are built and bundled
-4. Everything is packaged into the final Electron app (code signed and notarized on macOS; Windows builds are unsigned)
+Release builds are signed and notarized on macOS. Windows builds are unsigned.
 
 ## Releasing
 
@@ -131,4 +102,4 @@ release-it
 
 Choose the appropriate major, minor, patch, beta, etc version in the prompt.
 
-GitHub actions should then take that new tag and build and release automatically.
+GitHub Actions then builds every platform from the new tag, uploads the installers and the updater's `latest.json` to a draft release, and publishes it once every platform is there.

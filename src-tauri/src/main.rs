@@ -46,8 +46,12 @@ fn builder() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_hue_hunter::Builder::new()
+                .color_name(picker::color_name)
+                .build(),
+        )
         .manage(menubar::MenubarState::default())
-        .manage(picker::PickerState::default())
         .manage(SharedPaletteLinks::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_version,
@@ -59,7 +63,6 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             commands::notify,
             commands::open_external,
             commands::os_theme,
-            commands::picker_input,
             commands::quit,
             commands::set_auto_start,
             commands::set_show_dock_icon,
@@ -81,8 +84,8 @@ fn run_app() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     // On X11 this runs on global-hotkey's thread, and
-                    // registering or unregistering a shortcut from it (the
-                    // picker's Escape) deadlocks against the main thread.
+                    // registering a shortcut from it (the color picker's
+                    // Escape) deadlocks against the main thread.
                     if event.state() == ShortcutState::Pressed {
                         let (app, shortcut) = (app.clone(), *shortcut);
                         std::thread::spawn(move || on_shortcut(&app, &shortcut));
@@ -149,11 +152,6 @@ fn run_app() {
 }
 
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
-    if shortcut.matches(Modifiers::empty(), Code::Escape) {
-        picker::finish(app, false);
-        return;
-    }
-
     let modifiers = Modifiers::CONTROL | Modifiers::SUPER | Modifiers::ALT;
     if let Some((_, action)) = SHORTCUTS
         .into_iter()

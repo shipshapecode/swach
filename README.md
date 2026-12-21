@@ -24,29 +24,19 @@ You will need the following things properly installed on your computer.
 - [pnpm](https://pnpm.io/)
 - [Ember CLI](https://ember-cli.com/)
 - [Google Chrome](https://google.com/chrome/)
-- [Rust](https://www.rust-lang.org/) (for building the hue-hunter color picker)
+- [Rust](https://www.rust-lang.org/) (for the Tauri app)
 
 ### Linux System Requirements
 
-On Linux, the color picker functionality requires additional system libraries and tools. These dependencies are automatically installed when using the `.deb` package, but if building from source, ensure you have:
+Building the Tauri app on Linux needs WebKitGTK and the libraries the color picker samples the screen with:
 
 ```bash
 # Debian / Ubuntu
-sudo apt-get install libxcb1 libxrandr2 libdbus-1-3
-
-# For Wayland (recommended)
-sudo apt-get install grim
-
-# For X11 (fallback)
-sudo apt-get install imagemagick xdotool
-# OR
-sudo apt-get install scrot xdotool
-
-# Alpine
-sudo apk add libxcb libxrandr dbus grim
+sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+  libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev libclang-dev
 ```
 
-**Wayland Users:** The color picker uses PipeWire + XDG Portal on Wayland (no external tools needed). See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for more details.
+On Wayland, the color picker captures the screen through PipeWire and the XDG Desktop Portal. See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for details.
 
 ## Installation
 
@@ -59,7 +49,7 @@ sudo apk add libxcb libxrandr dbus grim
 Swach is an Ember.js app inside a [Tauri](https://tauri.app/) shell:
 
 - **Ember.js** with Embroider and Vite (`vite.config.ts`) builds the interface into `dist/`.
-- **Tauri** (`src-tauri/`) is the Rust side. It runs the menu bar or tray window, the color picker through hue-hunter's sampler, settings, auto start and updates.
+- **Tauri** (`src-tauri/`) is the Rust side. It runs the menu bar or tray window, the color picker through the hue-hunter plugin, settings, auto start and updates.
 - **`app/services/platform.ts`** is the only part of the Ember app that calls into Tauri.
 
 Setting `SWACH_NATIVE=true` builds the Ember app for Tauri. It switches the router to `hash` location and the root URL to `''`.

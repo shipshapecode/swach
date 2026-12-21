@@ -10,7 +10,6 @@ fn main() {
             "notify",
             "open_external",
             "os_theme",
-            "picker_input",
             "quit",
             "set_auto_start",
             "set_show_dock_icon",

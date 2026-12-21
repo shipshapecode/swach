@@ -9,7 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::events::{OsTheme, PickerTarget, SharedPaletteLinks};
 use crate::menubar;
-use crate::picker::{self, PickerInput};
+use crate::picker;
 use crate::settings::Setting;
 
 #[tauri::command]
@@ -96,11 +96,6 @@ pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 pub fn os_theme(window: WebviewWindow) -> OsTheme {
     window.theme().map_or(OsTheme::Light, OsTheme::from)
-}
-
-#[tauri::command]
-pub fn picker_input(app: AppHandle, input: PickerInput) {
-    picker::handle_input(&app, input);
 }
 
 #[tauri::command]

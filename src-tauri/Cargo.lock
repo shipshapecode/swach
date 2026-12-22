@@ -1825,7 +1825,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 [[package]]
 name = "hue-hunter-sampler"
 version = "0.2.0"
-source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=a1c7a8b#a1c7a8b07284508c391212a50544c25cf69081e3"
+source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=f19c7c8#f19c7c867b88942303b422393965b217176f7861"
 dependencies = [
  "ashpd",
  "core-foundation 0.9.4",
@@ -4672,7 +4672,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-hue-hunter"
 version = "0.1.0"
-source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=a1c7a8b#a1c7a8b07284508c391212a50544c25cf69081e3"
+source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=f19c7c8#f19c7c867b88942303b422393965b217176f7861"
 dependencies = [
  "hue-hunter-sampler",
  "objc2",

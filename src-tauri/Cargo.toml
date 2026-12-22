@@ -21,7 +21,7 @@ tauri-plugin-clipboard-manager = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
-tauri-plugin-hue-hunter = { git = "https://github.com/RobbieTheWagner/hue-hunter", rev = "b9436e6" }
+tauri-plugin-hue-hunter = { git = "https://github.com/RobbieTheWagner/hue-hunter", rev = "a1c7a8b" }
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

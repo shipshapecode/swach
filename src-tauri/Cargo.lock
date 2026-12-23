@@ -1825,7 +1825,8 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 [[package]]
 name = "hue-hunter-sampler"
 version = "0.2.0"
-source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=f19c7c8#f19c7c867b88942303b422393965b217176f7861"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c460bec73a18db589cd13fa5e0340f3dab677beebcf7c8036731b1dbf24c5c7"
 dependencies = [
  "ashpd",
  "core-foundation 0.9.4",
@@ -4672,7 +4673,8 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-hue-hunter"
 version = "0.1.0"
-source = "git+https://github.com/RobbieTheWagner/hue-hunter?rev=f19c7c8#f19c7c867b88942303b422393965b217176f7861"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca6322ca4a72c0ab4efea9ed80079ce9263a3f8af1eb82ab5afa1791244988b6"
 dependencies = [
  "hue-hunter-sampler",
  "objc2",

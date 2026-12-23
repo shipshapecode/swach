@@ -105,6 +105,9 @@ jobs:
           APPLE_TEAM_ID: 779MXKT6B5
         with:
           releaseId: ${{ needs.create-release.outputs.id }}
+          # A draft's asset URLs say `untagged-…`. With the tag, latest.json
+          # points at this release's files instead of /latest/download/.
+          tagName: ${{ github.ref_name }}
           tauriScript: pnpm tauri
           args: ${{ matrix.args }}
           updaterJsonPreferNsis: true

@@ -24,26 +24,16 @@ You will need the following things properly installed on your computer.
 - [pnpm](https://pnpm.io/)
 - [Ember CLI](https://ember-cli.com/)
 - [Google Chrome](https://google.com/chrome/)
-- [Rust](https://www.rust-lang.org/) (for building the hue-hunter color picker)
+- [Rust](https://www.rust-lang.org/) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
 
 ### Linux System Requirements
 
-On Linux, the color picker functionality requires additional system libraries and tools. These dependencies are automatically installed when using the `.deb` package, but if building from source, ensure you have:
+Building from source on Linux needs the Tauri webview and tray libraries, plus the X11 and PipeWire libraries the color picker samples the screen with. On Debian or Ubuntu, these are the packages CI installs:
 
 ```bash
-# Debian / Ubuntu
-sudo apt-get install libxcb1 libxrandr2 libdbus-1-3
-
-# For Wayland (recommended)
-sudo apt-get install grim
-
-# For X11 (fallback)
-sudo apt-get install imagemagick xdotool
-# OR
-sudo apt-get install scrot xdotool
-
-# Alpine
-sudo apk add libxcb libxrandr dbus grim
+sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+  librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev \
+  libclang-dev
 ```
 
 **Wayland Users:** The color picker uses PipeWire + XDG Portal on Wayland (no external tools needed). See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for more details.
@@ -88,7 +78,7 @@ Setting `SWACH_NATIVE=true` builds the Ember app for Tauri. It switches the rout
 
 ### Building
 
-- `pnpm tauri build` - Builds the installers for the current platform into `src-tauri/target/release/bundle/`
+- `pnpm tauri build --no-sign` - Builds unsigned installers for the current platform into `src-tauri/target/release/bundle/`. Without `--no-sign`, the build needs `TAURI_SIGNING_PRIVATE_KEY` to sign the updater artifacts, which only the release workflow has.
 
 Release builds are signed and notarized on macOS. Windows builds are unsigned.
 

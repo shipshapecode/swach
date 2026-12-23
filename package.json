@@ -105,7 +105,7 @@
     "@glint/tsserver-plugin": "^2.1.0",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@release-it-plugins/lerna-changelog": "^8.0.1",
-    "@rollup/plugin-babel": "^6.1.0",
+    "@rollup/plugin-babel": "^7.2.1",
     "@svg-jar/plugin": "^0.1.2",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/vite": "^4.2.1",

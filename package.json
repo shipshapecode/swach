@@ -41,7 +41,7 @@
     "@ctrl/tinycolor": "^4.2.0",
     "@ember/render-modifiers": "^3.0.0",
     "@ember/string": "^4.0.1",
-    "@glimmer/component": "^2.0.0",
+    "@glimmer/component": "^2.2.1",
     "@glimmer/tracking": "^1.1.2",
     "@irojs/iro-core": "^1.2.1",
     "@jaames/iro": "^5.5.2",

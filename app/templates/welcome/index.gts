@@ -12,13 +12,12 @@ export default <template>
       </div>
 
       <h2 class="font-semibold mb-2 text-alt text-xl">
-        Welcome to Swach 1.0.0!
+        Welcome to Swach!
       </h2>
 
       <p class="flex-auto mb-2 mt-2 text-main-text text-sm">
         Please take a moment to configure Swach to fit your preferred work
-        style. You may have configured these settings before, but some things
-        have changed in the 1.x release.
+        style.
       </p>
 
       <div class="flex justify-end mt-8 w-full">

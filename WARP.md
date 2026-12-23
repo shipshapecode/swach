@@ -24,7 +24,7 @@ Swach is a modern color palette manager built as a menubar/system tray Tauri app
 - `pnpm format` - Format code with Prettier
 
 ### Building & Packaging
-- `pnpm tauri build` - Build installers for the current platform into `src-tauri/target/release/bundle/`
+- `pnpm tauri build --no-sign` - Build unsigned installers for the current platform into `src-tauri/target/release/bundle/` (signing the updater artifacts needs `TAURI_SIGNING_PRIVATE_KEY`, which only the release workflow has)
 
 ### Release
 - `release-it` - Interactive release process (tags, changelog, push)

@@ -24,16 +24,16 @@ You will need the following things properly installed on your computer.
 - [pnpm](https://pnpm.io/)
 - [Ember CLI](https://ember-cli.com/)
 - [Google Chrome](https://google.com/chrome/)
-- [Rust](https://www.rust-lang.org/) (for the Tauri app)
+- [Rust](https://www.rust-lang.org/) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
 
 ### Linux System Requirements
 
-Building the Tauri app on Linux needs WebKitGTK and the libraries the color picker samples the screen with:
+Building from source on Linux needs the Tauri webview and tray libraries, plus the X11 and PipeWire libraries the color picker samples the screen with. On Debian or Ubuntu, these are the packages CI installs:
 
 ```bash
-# Debian / Ubuntu
-sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
-  libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev libclang-dev
+sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+  librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev \
+  libclang-dev
 ```
 
 On Wayland, the color picker captures the screen through PipeWire and the XDG Desktop Portal. See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for details.
@@ -78,7 +78,7 @@ Setting `SWACH_NATIVE=true` builds the Ember app for Tauri. It switches the rout
 
 ### Building
 
-- `pnpm tauri build` - Builds the installers for the current platform into `src-tauri/target/release/bundle/`
+- `pnpm tauri build --no-sign` - Builds unsigned installers for the current platform into `src-tauri/target/release/bundle/`. Without `--no-sign`, the build needs `TAURI_SIGNING_PRIVATE_KEY` to sign the updater artifacts, which only the release workflow has.
 
 Release builds are signed and notarized on macOS. Windows builds are unsigned.
 

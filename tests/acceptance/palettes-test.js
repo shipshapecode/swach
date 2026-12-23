@@ -130,6 +130,46 @@ module('Acceptance | palettes', function (hooks) {
     });
   });
 
+  test('reordering favorites keeps the other palettes in place', async function (assert) {
+    await visit('/palettes');
+
+    const { store } = this.owner.lookup('route:palettes');
+    const favorites = store.cache
+      .findRecords('palette')
+      .filter((palette) =>
+        ['First Palette', 'Locked Palette'].includes(palette.name)
+      );
+    await store.update((t) =>
+      favorites.map((palette) =>
+        t.replaceAttribute(palette.$identity, 'isFavorite', true)
+      )
+    );
+    await waitForAll();
+
+    const favoritesToggle = '[data-test-favorites-toggle]';
+    await click(favoritesToggle);
+    await waitForAll();
+
+    const names = () =>
+      findAll('[data-test-palette-row]').map((row) =>
+        row.getAttribute('data-test-palette-row')
+      );
+    assert.deepEqual(names(), ['First Palette', 'Locked Palette']);
+
+    await sort(find('.palettes-list').firstElementChild, 1, 0, true);
+    await waitForAll();
+    assert.deepEqual(names(), ['Locked Palette', 'First Palette']);
+
+    await click(favoritesToggle);
+    await waitForAll();
+
+    assert.deepEqual(names(), [
+      'Locked Palette',
+      'First Palette',
+      'Second Palette',
+    ]);
+  });
+
   module('drag/drop colors', function () {
     test('rearranging colors in palette', async function (assert) {
       await visit('/palettes');

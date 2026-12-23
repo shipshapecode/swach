@@ -35,10 +35,7 @@ export default class ContrastChecker extends Component<ContrastCheckerSignature>
           )
         }}
       >
-        <div
-          class="flex justify-center p-4 pb-2 w-full"
-          style={{htmlSafe "-webkit-app-region: no-drag"}}
-        >
+        <div class="flex justify-center p-4 pb-2 w-full">
           <div class="flex items-center w-full">
             <h1 class="font-black text-4xl" data-test-wcag-string>
               {{this.wcagString}}
@@ -88,7 +85,6 @@ export default class ContrastChecker extends Component<ContrastCheckerSignature>
 
       <div
         class="bg-menu color-pickers-container flex justify-between mt-4 p-4 rounded-sm w-full"
-        style={{htmlSafe "-webkit-app-region: no-drag"}}
       >
         <div class="background-color-picker-container mr-2 w-full">
           <div

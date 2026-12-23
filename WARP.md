@@ -4,7 +4,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 ## About Swach
 
-Swach is a modern color palette manager built as a menubar/system tray Tauri app with an Ember.js frontend. It features color picking with a pixel-perfect magnifier (powered by the hue-hunter package), palette management, contrast checking, and cloud sync.
+Swach is a modern color palette manager built as a menubar/system tray Tauri app with an Ember.js frontend. It features color picking with a pixel-perfect magnifier (the hue-hunter Tauri plugin), palette management, contrast checking, and cloud sync.
 
 ## Common Commands
 
@@ -37,7 +37,7 @@ Swach is a modern color palette manager built as a menubar/system tray Tauri app
 - **Desktop**: Tauri 2 (`src-tauri/`), a Rust menubar/tray app around the Ember webview
 - **Data Layer**: Orbit.js (client-side ORM with sync strategies)
 - **Storage**: IndexedDB (local), AWS Cognito + API Gateway (cloud sync)
-- **Color Picker**: hue-hunter package (cross-platform magnifying color picker with Rust-powered pixel sampling)
+- **Color Picker**: `tauri-plugin-hue-hunter` (cross-platform magnifying color picker with Rust-powered pixel sampling)
 
 ### Ember + Tauri Integration
 
@@ -89,20 +89,20 @@ Coordinate data flow between sources. Key strategies:
 - `main.rs` - App setup, plugins, global shortcuts, deep links (`swach://`)
 - `menubar.rs` / `tray.rs` - The menubar or tray window
 - `commands.rs` - Commands the Ember app invokes
-- `picker.rs` - Color picker windows, using hue-hunter's Rust sampler (`hue-hunter-sampler` crate) and its prebuilt magnifier page
+- `picker.rs` - Starts a pick through `tauri-plugin-hue-hunter`, hides and reshows the menubar window, and names colors for the magnifier
 - `settings.rs` - Native settings stored with tauri-plugin-store
 - `updater.rs` - Background update checks against `latest.json` on the latest GitHub release
 
 **Ember side**: `app/services/platform.ts` is the only code that calls Tauri. It types every command and event.
 
 **Color Picker**:
-- Uses the `hue-hunter` package (https://github.com/RobbieTheWagner/hue-hunter)
+- Uses `tauri-plugin-hue-hunter` (https://github.com/RobbieTheWagner/hue-hunter)
 - Platform-specific sampling:
   - macOS: Core Graphics APIs
   - Linux X11: XGetImage/XGetPixel (native, no deps)
   - Linux Wayland: XDG Portal + PipeWire (persistent token saved to `~/.local/share/hue-hunter/screencast-token`)
   - Windows: GDI GetPixel API
-- Color naming via `color-name-list` and `nearest-color` packages
+- Color naming via the `color-name-list` package, read by `picker::color_name`
 
 ### Authentication & Cloud Sync
 
@@ -160,12 +160,11 @@ Coordinate data flow between sources. Key strategies:
 This flag switches between web and native modes. The `build:native` and `start:native` scripts set it, and Tauri runs them.
 
 ### hue-hunter Color Picker
-- The Rust sampler is compiled into the Tauri binary as the `hue-hunter-sampler` crate (`src-tauri/Cargo.toml`)
-- The magnifier page is copied from `node_modules/hue-hunter/.vite/renderer` into `dist/magnifier` by `vite.config.ts`
-- See hue-hunter README for Rust sampler details: https://github.com/RobbieTheWagner/hue-hunter
+- `tauri-plugin-hue-hunter` is a Cargo dependency (`src-tauri/Cargo.toml`). It opens the magnifier window and serves its page itself, so Swach has no magnifier files, commands or capabilities
+- See the hue-hunter README for details: https://github.com/RobbieTheWagner/hue-hunter
 
 ### Linux Platform Considerations
-- X11 and Wayland support via hue-hunter's Rust sampler
+- X11 and Wayland support via hue-hunter's sampler
 - X11: Native direct capture (fast, no deps)
 - Wayland: PipeWire + Portal (requires permission on first use, token saved to `~/.local/share/hue-hunter/screencast-token`)
 - Build dependencies: `libx11-dev`, `libpipewire-0.3-dev` (see hue-hunter README)

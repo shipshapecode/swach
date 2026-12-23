@@ -36,7 +36,7 @@ sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
   libclang-dev
 ```
 
-**Wayland Users:** The color picker uses PipeWire + XDG Portal on Wayland (no external tools needed). See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for more details.
+On Wayland, the color picker captures the screen through PipeWire and the XDG Desktop Portal. See the [hue-hunter README](https://github.com/RobbieTheWagner/hue-hunter) for details.
 
 ## Installation
 
@@ -49,7 +49,7 @@ sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
 Swach is an Ember.js app inside a [Tauri](https://tauri.app/) shell:
 
 - **Ember.js** with Embroider and Vite (`vite.config.ts`) builds the interface into `dist/`.
-- **Tauri** (`src-tauri/`) is the Rust side. It runs the menu bar or tray window, the color picker through hue-hunter's sampler, settings, auto start and updates.
+- **Tauri** (`src-tauri/`) is the Rust side. It runs the menu bar or tray window, the color picker through the hue-hunter plugin, settings, auto start and updates.
 - **`app/services/platform.ts`** is the only part of the Ember app that calls into Tauri.
 
 Setting `SWACH_NATIVE=true` builds the Ember app for Tauri. It switches the router to `hash` location and the root URL to `''`.

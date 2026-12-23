@@ -109,6 +109,7 @@ export default <template>
 
       <div>
         <button
+          data-test-favorites-toggle
           type="button"
           {{on
             "click"

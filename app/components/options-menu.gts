@@ -43,8 +43,9 @@ export default class OptionsMenu extends Component<OptionsMenuSignature> {
       {{#if this.isShown}}
         <div
           data-test-options-content
-          class="options-menu absolute bg-menu mt-6 p-3 origin-top-{{this.position}}
-            {{this.position}}-0 ring-1 ring-main rounded-md shadow-lg text-menu-text w-44 z-50
+          class="options-menu absolute bg-menu mt-6 p-3
+            {{this.placementClasses}}
+            ring-1 ring-main rounded-md shadow-lg text-menu-text w-44 z-50
             {{@optionsClasses}}"
           {{cssTransition
             enterClass="opacity-0 scale-95"
@@ -62,6 +63,13 @@ export default class OptionsMenu extends Component<OptionsMenuSignature> {
     </div>
   </template>
   @tracked position: 'left' | 'right' = 'right';
+
+  // Whole class names, so Tailwind's scanner finds and generates them.
+  get placementClasses(): string {
+    return this.position === 'left'
+      ? 'origin-top-left left-0'
+      : 'origin-top-right right-0';
+  }
   @tracked isShown = false;
 
   constructor(owner: Owner, args: OptionsMenuSignature['Args']) {

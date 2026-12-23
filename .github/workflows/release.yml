@@ -17,11 +17,6 @@ jobs:
         with:
           node-version: 24
           cache: 'pnpm'
-      # hue-hunter's postinstall builds its sampler, which needs these.
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libx11-dev pkg-config libpipewire-0.3-dev libspa-0.2-dev
       - run: pnpm install
       - name: Lint JS
         run: pnpm lint:js

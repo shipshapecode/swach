@@ -46,8 +46,12 @@ fn builder() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_hue_hunter::Builder::new()
+                .color_name(picker::color_name)
+                .build(),
+        )
         .manage(menubar::MenubarState::default())
-        .manage(picker::PickerState::default())
         .manage(SharedPaletteLinks::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_version,
@@ -59,7 +63,6 @@ fn builder() -> tauri::Builder<tauri::Wry> {
             commands::notify,
             commands::open_external,
             commands::os_theme,
-            commands::picker_input,
             commands::quit,
             commands::set_auto_start,
             commands::set_show_dock_icon,
@@ -81,8 +84,8 @@ fn run_app() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     // On X11 this runs on global-hotkey's thread, and
-                    // registering or unregistering a shortcut from it (the
-                    // picker's Escape) deadlocks against the main thread.
+                    // registering a shortcut from it (the color picker's
+                    // Escape) deadlocks against the main thread.
                     if event.state() == ShortcutState::Pressed {
                         let (app, shortcut) = (app.clone(), *shortcut);
                         std::thread::spawn(move || on_shortcut(&app, &shortcut));
@@ -149,11 +152,6 @@ fn run_app() {
 }
 
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut) {
-    if shortcut.matches(Modifiers::empty(), Code::Escape) {
-        picker::finish(app, false);
-        return;
-    }
-
     let modifiers = Modifiers::CONTROL | Modifiers::SUPER | Modifiers::ALT;
     if let Some((_, action)) = SHORTCUTS
         .into_iter()
@@ -182,9 +180,30 @@ pub fn apply_dock_icon(app: &AppHandle, show: bool) {
             tauri::ActivationPolicy::Accessory
         };
         let _ = app.set_activation_policy(policy);
+        #[cfg(debug_assertions)]
+        if show {
+            let _ = app.run_on_main_thread(set_dev_dock_icon);
+        }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, show);
+}
+
+/// `tauri dev` runs a bare binary with no bundle icon, so joining the Dock
+/// shows the generic executable icon. Give it Swach's icon instead.
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn set_dev_dock_icon() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+
+    const ICON: &[u8] = include_bytes!("../icons/icon.icns");
+    unsafe {
+        let data: *mut AnyObject = msg_send![class!(NSData), dataWithBytes: ICON.as_ptr().cast::<std::ffi::c_void>(), length: ICON.len()];
+        let image: *mut AnyObject = msg_send![class!(NSImage), alloc];
+        let image: *mut AnyObject = msg_send![image, initWithData: data];
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let _: () = msg_send![app, setApplicationIconImage: image];
+    }
 }
 
 /// Opens testem's page in a window with IPC access, so the suite runs against

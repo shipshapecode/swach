@@ -109,14 +109,28 @@ export default class PalettesListComponent extends Component<PalettesListSignatu
     if (sourceList === targetList && sourceIndex === targetIndex) return;
 
     const movedItem = sourceList[sourceIndex] as PaletteModel;
+    const all = [...((this.args.palettes?.value ?? []) as PaletteModel[])];
 
     sourceList.splice(sourceIndex, 1);
     targetList.splice(targetIndex, 0, movedItem);
 
+    // The favorites view shows a subset, so the moved palette goes next to
+    // its new neighbor in the full list and every other palette keeps its
+    // place.
+    const order = all.filter((palette) => palette !== movedItem);
+    const next = targetList[targetIndex + 1];
+    const previous = targetList[targetIndex - 1];
+    const at = next
+      ? order.indexOf(next)
+      : previous
+        ? order.indexOf(previous) + 1
+        : order.length;
+    order.splice(at, 0, movedItem);
+
     await this.store.update((t) => {
       const operations: RecordOperationTerm[] = [];
 
-      targetList.forEach((palette: PaletteModel, index: number) => {
+      order.forEach((palette: PaletteModel, index: number) => {
         operations.push(
           t.replaceAttribute(
             { type: 'palette', id: palette.id },

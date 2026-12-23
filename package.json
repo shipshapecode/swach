@@ -78,7 +78,6 @@
     "ember-set-helper": "^3.1.0",
     "ember-simple-auth": "^8.3.0",
     "ember-source": "^6.11.0",
-    "hue-hunter": "^0.4.2",
     "indexeddb-export-import": "^2.1.5",
     "throttle-debounce": "^5.0.2"
   },
@@ -191,8 +190,7 @@
       "@tailwindcss/oxide",
       "core-js",
       "esbuild",
-      "fsevents",
-      "hue-hunter"
+      "fsevents"
     ]
   },
   "release-it": {

@@ -70,76 +70,9 @@ const tauriBridge = (os: NativeOs): NativeBridge => ({
   },
 });
 
-/** `null` marks a command the Electron app has no equivalent for. */
-type ElectronMessage = [channel: string, ...args: unknown[]] | null;
-
-const electronMessages: {
-  [C in Command]: (args: NativeCommands[C]['args']) => ElectronMessage;
-} = {
-  app_version: () => ['getAppVersion'],
-  check_for_updates: () => ['checkForUpdates'],
-  copy_to_clipboard: ({ text }) => ['copyColorToClipboard', text],
-  export_data: ({ json }) => ['exportData', json],
-  import_data: () => ['importData'],
-  launch_picker: ({ target }) => [
-    {
-      global: 'launchPicker',
-      contrastBg: 'launchContrastBgPicker',
-      contrastFg: 'launchContrastFgPicker',
-    }[target],
-  ],
-  notify: () => null,
-  open_external: ({ url }) => ['open-external', url],
-  os_theme: () => ['getShouldUseDarkColors'],
-  quit: () => ['exitApp'],
-  set_auto_start: ({ enabled }) => ['enableDisableAutoStart', enabled],
-  set_show_dock_icon: ({ show }) => ['setShowDockIcon', show],
-  show_dock_icon: () => ['getStoreValue', 'showDockIcon'],
-  take_shared_palettes: () => null,
-};
-
-const electronReplies = new Set<Command>([
-  'app_version',
-  'import_data',
-  'open_external',
-  'os_theme',
-  'show_dock_icon',
-]);
-
-const electronBridge = (
-  api: NonNullable<Window['electronAPI']>
-): NativeBridge => ({
-  os: api.platform,
-  editMenu: true,
-  webNotifications: true,
-  call<C extends Command>(command: C, args: NativeCommands[C]['args']) {
-    const message = electronMessages[command](args);
-
-    if (!message) {
-      return Promise.resolve(null) as Promise<NativeCommands[C]['returns']>;
-    }
-
-    const [channel, ...rest] = message;
-
-    if (electronReplies.has(command)) {
-      return api.ipcRenderer.invoke(channel, ...rest) as Promise<
-        NativeCommands[C]['returns']
-      >;
-    }
-
-    api.ipcRenderer.send(channel, ...rest);
-    return Promise.resolve() as Promise<NativeCommands[C]['returns']>;
-  },
-  listen(event, handler) {
-    const subscription = api.ipcRenderer.on(event, handler);
-    return () => api.ipcRenderer.off(event, subscription);
-  },
-});
-
 function detectBridge(): NativeBridge | undefined {
   if (typeof window === 'undefined') return undefined;
   if (window.__SWACH_NATIVE__) return tauriBridge(window.__SWACH_NATIVE__.os);
-  if (window.electronAPI) return electronBridge(window.electronAPI);
   return undefined;
 }
 

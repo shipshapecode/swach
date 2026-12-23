@@ -11,7 +11,6 @@ import {
   macroCondition,
 } from '@embroider/macros';
 import compatModules from '@embroider/virtual/compat-modules';
-import { init as electronInit } from '@sentry/electron/renderer';
 import config from 'Swach/config/environment';
 
 import './styles/all.css';
@@ -31,11 +30,7 @@ if (macroCondition(!isTesting())) {
     release: `v${pkg.version}`,
   };
 
-  if (window.electronAPI) {
-    electronInit(sentryOptions, emberInit);
-  } else {
-    emberInit(sentryOptions);
-  }
+  emberInit(sentryOptions);
 }
 
 export default class App extends Application {

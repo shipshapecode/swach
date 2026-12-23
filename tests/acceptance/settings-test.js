@@ -49,20 +49,20 @@ module('Acceptance | settings', function (hooks) {
 
   if (isNativeApp) {
     if (nativeOs === 'darwin') {
-      test('electron:darwin - has seven inputs', async function (assert) {
+      test('native:darwin - has seven inputs', async function (assert) {
         await visit('/settings');
         assert.dom('[data-test-settings-menu] input').exists({ count: 7 });
       });
     }
 
     if (nativeOs === 'linux') {
-      test('electron:linux - has six inputs', async function (assert) {
+      test('native:linux - has six inputs', async function (assert) {
         await visit('/settings');
         assert.dom('[data-test-settings-menu] input').exists({ count: 6 });
       });
     }
 
-    test('electron - start on startup is not checked by default', async function (assert) {
+    test('native - start on startup is not checked by default', async function (assert) {
       await visit('/settings');
       assert.dom('[data-test-settings-startup]').isNotChecked();
     });

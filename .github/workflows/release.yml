@@ -17,28 +17,55 @@ jobs:
         with:
           node-version: 24
           cache: 'pnpm'
+      # hue-hunter's postinstall builds its sampler, which needs these.
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libx11-dev pkg-config libpipewire-0.3-dev libspa-0.2-dev
-      - run: pnpm install  
+          sudo apt-get install -y libx11-dev pkg-config libpipewire-0.3-dev libspa-0.2-dev
+      - run: pnpm install
       - name: Lint JS
         run: pnpm lint:js
       - name: Lint HBS
         run: pnpm lint:hbs
       - name: Browser Test
         run: pnpm test:ember
-      - name: Electron Test
-        run: xvfb-run --auto-servernum pnpm test:electron     
+
+  # A draft until every platform has uploaded, so the updater never reads a
+  # latest.json that is missing a platform.
+  create-release:
+    name: Create the draft release
+    needs: test
+    runs-on: ubuntu-24.04
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+    steps:
+      - id: create
+        run: |
+          id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$GITHUB_REF_NAME" -f name="$GITHUB_REF_NAME" \
+            -F draft=true -F generate_release_notes=true --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   build:
     name: Build (${{ matrix.os }})
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: test
+    needs: create-release
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: ubuntu-24.04
+            args: ''
+          - os: ubuntu-24.04-arm
+            args: ''
+          # The NSIS installer is the one that removes Swach 2 first.
+          - os: windows-latest
+            args: --bundles nsis
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -46,128 +73,44 @@ jobs:
         with:
           node-version: 24
           cache: 'pnpm'
+      - name: Install Rust
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          if [ "$RUNNER_OS" = macOS ]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Install Linux dependencies
-        if: startsWith(matrix.os, 'ubuntu')
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev pkg-config libpipewire-0.3-dev libspa-0.2-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libx11-dev libpipewire-0.3-dev libspa-0.2-dev \
+            libclang-dev
       - run: pnpm install
-      - name: Add macOS certs
-        if: startsWith(matrix.os, 'macos') && startsWith(github.ref, 'refs/tags/')
-        run: chmod +x add-osx-cert.sh && ./add-osx-cert.sh
-        env:
-          CERTIFICATE_OSX_APPLICATION: ${{ secrets.CERTIFICATE_OSX_APPLICATION }}
-          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
-
-      - name: Make
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: |
-          if [ "${{ runner.os }}" == "macOS" ]; then
-            pnpm make -- --arch=universal
-          else
-            pnpm make
-          fi
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
-
-      # Core22 and snapcraft are now handled by the action-build step below
-
-      - name: Get version from package.json (Unix)
-        if: startsWith(github.ref, 'refs/tags/') && runner.os != 'Windows'
-        id: version_unix
-        run: |
-          VERSION=$(pnpm pkg get version | tr -d '"')
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        shell: bash
-      - name: Debug DEB contents (amd64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'X64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          DEB_FILE="out/make/deb/x64/swach_${{ steps.version_unix.outputs.VERSION }}_amd64.deb"
-          echo "Examining DEB file: $DEB_FILE"
-          dpkg-deb -c "$DEB_FILE" | head -20
-          echo ""
-          echo "Looking for executable:"
-          dpkg-deb -c "$DEB_FILE" | grep -E -i "(swach|Swach|executable|bin/)"
-      
-      - name: Prepare snapcraft.yaml for build (amd64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'X64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          VERSION=${{ steps.version_unix.outputs.VERSION }}
-          sed -i "s/\${SNAP_VERSION}/$VERSION/g" snapcraft.yaml
-          cat snapcraft.yaml
-      
-      - name: Build Snap from DEB (amd64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'X64' && startsWith(github.ref, 'refs/tags/')
-        id: build-snap-amd64
-        uses: snapcore/action-build@v1
-        env:
-          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
-      
-      - name: Move snap to out/make (amd64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'X64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          mkdir -p out/make
-          mv ${{ steps.build-snap-amd64.outputs.snap }} out/make/
-      - name: Debug DEB contents (arm64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'ARM64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          DEB_FILE="out/make/deb/arm64/swach_${{ steps.version_unix.outputs.VERSION }}_arm64.deb"
-          echo "Examining DEB file: $DEB_FILE"
-          dpkg-deb -c "$DEB_FILE" | head -20
-          echo ""
-          echo "Looking for executable:"
-          dpkg-deb -c "$DEB_FILE" | grep -E -i "(swach|Swach|executable|bin/)"
-      
-      - name: Prepare snapcraft.yaml for build (arm64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'ARM64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          VERSION=${{ steps.version_unix.outputs.VERSION }}
-          sed -i "s/\${SNAP_VERSION}/$VERSION/g" snapcraft.yaml
-          cat snapcraft.yaml
-      
-      - name: Build Snap from DEB (arm64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'ARM64' && startsWith(github.ref, 'refs/tags/')
-        id: build-snap-arm64
-        uses: snapcore/action-build@v1
-        env:
-          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
-      
-      - name: Move snap to out/make (arm64)
-        if: startsWith(matrix.os, 'ubuntu') && runner.arch == 'ARM64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          mkdir -p out/make
-          mv ${{ steps.build-snap-arm64.outputs.snap }} out/make/
-      - name: Install Snapcraft for Upload
-        if: startsWith(matrix.os, 'ubuntu') && startsWith(github.ref, 'refs/tags/')
-        run: |
-          sudo snap install snapcraft --classic
-      
-      - name: Publish Snap to Snap Store
-        if: startsWith(matrix.os, 'ubuntu') && startsWith(github.ref, 'refs/tags/')
-        run: |
-          if [[ "${{ runner.arch }}" == "ARM64" ]]; then
-            SNAP_ARCH="arm64"
-          else
-            SNAP_ARCH="amd64"
-          fi
-          snapcraft upload $(find out/make/ -name "swach_*_${SNAP_ARCH}.snap") --release latest/stable
-        env:
-          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
-      - name: GitHub release
-        uses: softprops/action-gh-release@v1
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.CERTIFICATE_OSX_APPLICATION }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+          APPLE_TEAM_ID: 779MXKT6B5
         with:
-          files: |
-            out/**/*.deb
-            out/**/*.dmg
-            out/**/*Setup.exe
-            out/**/*.rpm
-            out/**/*.zip
-            out/**/*.snap
+          releaseId: ${{ needs.create-release.outputs.id }}
+          # A draft's asset URLs say `untagged-…`. With the tag, latest.json
+          # points at this release's files instead of /latest/download/.
+          tagName: ${{ github.ref_name }}
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+          updaterJsonPreferNsis: true
       - name: Create a Sentry.io release
         uses: tclindner/sentry-releases-action@v1.3.0
         if: matrix.os == 'ubuntu-24.04'
@@ -179,3 +122,26 @@ jobs:
           tagName: ${{ github.ref }}
           environment: production
           sourceMapOptions: '{"include": ["dist/assets"], "urlPrefix": "~/dist/assets"}'
+
+  # Drafts have no tag yet, so every call here goes by the release's id.
+  publish-release:
+    name: Publish the release
+    needs: [create-release, build]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE: repos/${{ github.repository }}/releases/${{ needs.create-release.outputs.id }}
+    steps:
+      # Every build job rewrites latest.json, so check none of them dropped
+      # another's platform before the updater can see it.
+      - name: Check latest.json
+        run: |
+          asset=$(gh api "$RELEASE" --jq '.assets[] | select(.name == "latest.json") | .url')
+          [ -n "$asset" ] || { echo "The release has no latest.json"; exit 1; }
+          gh api -H 'Accept: application/octet-stream' "$asset" > latest.json
+          jq -r '.platforms | keys[]' latest.json
+          for platform in darwin-aarch64 darwin-x86_64 linux-x86_64 linux-aarch64 windows-x86_64; do
+            jq -e --arg p "$platform" '.platforms[$p].url' latest.json > /dev/null ||
+              { echo "latest.json has no $platform"; exit 1; }
+          done
+      - run: gh api -X PATCH "$RELEASE" -F draft=false -f make_latest=true --jq .html_url

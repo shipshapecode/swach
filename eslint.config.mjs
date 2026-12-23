@@ -40,7 +40,6 @@ export default defineConfig([
     '.vite/**/*',
     'dist/',
     'coverage/',
-    'electron-app/dist/**/*',
     'src-tauri/gen/',
     'src-tauri/target/',
     'out/**/*',
@@ -104,7 +103,6 @@ export default defineConfig([
     files: [
       '**/*.cjs',
       'config/**/*.js',
-      'electron-app/**/*.js',
       'testem.js',
       'testem*.js',
       'index.js',

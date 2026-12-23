@@ -7,7 +7,6 @@ import { babel } from '@rollup/plugin-babel';
 import svgJar from '@svg-jar/plugin/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, normalizePath, type Plugin } from 'vite';
-import viteTestemElectron from 'vite-plugin-testem-electron';
 
 const magnifierDir = fileURLToPath(
   new URL('./node_modules/hue-hunter/.vite/renderer', import.meta.url)
@@ -49,7 +48,6 @@ export default defineConfig({
     ember(),
     svgJar({ target: 'ember' }),
     tailwindcss(),
-    viteTestemElectron(),
     magnifier(),
     // extra plugins here
     babel({

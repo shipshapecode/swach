@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Matches the Electron Linux builds. 22.04 needs hue-hunter's pipewire
+        # Matches the release builds. 22.04 needs hue-hunter's pipewire
         # bindings to accept its older pipewire 0.3.48 headers.
         os: [macos-latest, ubuntu-24.04, windows-latest]
     steps:

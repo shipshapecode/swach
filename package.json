@@ -14,13 +14,12 @@
     "./tests/*": "./tests/*",
     "./*": "./app/*"
   },
-  "main": ".vite/build/main.js",
   "directories": {
     "doc": "doc",
     "test": "tests"
   },
   "scripts": {
-    "build:native": "cross-env EMBER_CLI_ELECTRON=true vite build -c vite.renderer.config.ts",
+    "build:native": "cross-env SWACH_NATIVE=true vite build",
     "format": "prettier . --cache --write",
     "lint": "concurrently \"pnpm:lint:*(!fix)\" --names \"lint:\" --prefixColors auto",
     "lint:css": "stylelint \"**/*.css\"",
@@ -32,16 +31,11 @@
     "lint:js": "eslint . --cache",
     "lint:js:fix": "eslint . --fix",
     "lint:types": "ember-tsc --noEmit",
-    "make": "cross-env EMBER_CLI_ELECTRON=true electron-forge make",
-    "package": "cross-env EMBER_CLI_ELECTRON=true electron-forge package",
-    "publish": "electron-forge publish",
-    "start": "vite -c vite.renderer.config.ts",
-    "start:electron": "cross-env ELECTRON_DISABLE_SANDBOX=1 electron-forge start -- --no-sandbox --disable-gpu-sandbox --ozone-platform=x11",
-    "start:native": "cross-env EMBER_CLI_ELECTRON=true vite -c vite.renderer.config.ts",
+    "start": "vite",
+    "start:native": "cross-env SWACH_NATIVE=true vite",
     "tauri": "tauri",
-    "test:electron": "cross-env SKIP_CODESIGN=true electron-forge package && vite build -c vite.renderer.config.ts --mode development && testem ci -f testem-electron.cjs",
-    "test:ember": "vite build -c vite.renderer.config.ts --mode development && testem ci",
-    "test:tauri": "vite build -c vite.renderer.config.ts --mode development && tauri build --debug --no-bundle --features test-harness --config src-tauri/tauri.test.conf.json && testem ci -f testem-tauri.cjs"
+    "test:ember": "vite build --mode development && testem ci",
+    "test:tauri": "vite build --mode development && tauri build --debug --no-bundle --features test-harness --config src-tauri/tauri.test.conf.json && testem ci -f testem-tauri.cjs"
   },
   "dependencies": {
     "@ctrl/tinycolor": "^4.2.0",
@@ -60,16 +54,11 @@
     "@orbit/records": "^0.17.0",
     "@orbit/serializers": "^0.17.0",
     "@orbit/utils": "^0.17.0",
-    "@sentry/electron": "^7.9.0",
     "@sentry/ember": "^10.40.0",
     "@tauri-apps/api": "^2.13.0",
     "aws4fetch": "^1.0.20",
     "color-name-list": "^14.33.0",
     "decorator-transforms": "^2.3.1",
-    "electron-dl": "^4.0.0",
-    "electron-is-dev": "^3.0.1",
-    "electron-squirrel-startup": "^1.0.1",
-    "electron-store": "^11.0.2",
     "ember-animated": "^2.2.0",
     "ember-animated-tools": "^2.0.0",
     "ember-cli-flash": "^6.1.0",
@@ -91,7 +80,6 @@
     "ember-source": "^6.11.0",
     "hue-hunter": "^0.4.2",
     "indexeddb-export-import": "^2.1.5",
-    "menubar": "^9.5.2",
     "throttle-debounce": "^5.0.2"
   },
   "devDependencies": {
@@ -101,16 +89,6 @@
     "@babel/plugin-transform-typescript": "^7.28.6",
     "@babel/preset-env": "^7.29.0",
     "@babel/runtime": "^7.28.6",
-    "@electron-forge/cli": "^7.11.1",
-    "@electron-forge/core": "^7.11.1",
-    "@electron-forge/maker-deb": "^7.11.1",
-    "@electron-forge/maker-dmg": "^7.11.1",
-    "@electron-forge/maker-squirrel": "^7.11.1",
-    "@electron-forge/maker-zip": "^7.11.1",
-    "@electron-forge/plugin-auto-unpack-natives": "^7.11.1",
-    "@electron-forge/plugin-fuses": "^7.11.1",
-    "@electron-forge/plugin-vite": "^7.11.1",
-    "@electron/fuses": "^2.1.0",
     "@ember/app-tsconfig": "^2.0.0",
     "@ember/optional-features": "^3.0.0",
     "@ember/test-helpers": "^5.4.1",
@@ -133,7 +111,6 @@
     "@tailwindcss/vite": "^4.2.1",
     "@tauri-apps/cli": "^2.13.0",
     "@tsconfig/ember": "^3.0.12",
-    "@types/electron-squirrel-startup": "^1.0.2",
     "@types/ember": "^4.0.11",
     "@types/node": "^25.3.3",
     "@types/qunit": "^2.19.13",
@@ -144,7 +121,6 @@
     "broccoli-asset-rev": "^3.0.0",
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
-    "electron": "^40.10.3",
     "ember-cli": "^6.11.0",
     "ember-cli-babel": "^8.3.1",
     "ember-cli-clean-css": "^3.0.0",
@@ -187,7 +163,6 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.1",
     "vite": "^7.3.1",
-    "vite-plugin-testem-electron": "^1.1.1",
     "vitest": "^4.0.18",
     "wcag-contrast": "^3.0.0"
   },
@@ -215,13 +190,9 @@
       "@parcel/watcher",
       "@tailwindcss/oxide",
       "core-js",
-      "electron",
-      "electron-winstaller",
       "esbuild",
-      "fs-xattr",
       "fsevents",
-      "hue-hunter",
-      "macos-alias"
+      "hue-hunter"
     ]
   },
   "release-it": {

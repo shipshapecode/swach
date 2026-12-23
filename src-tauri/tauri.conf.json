@@ -31,6 +31,9 @@
     "shortDescription": "A robust color management tool for the modern age.",
     "targets": "all",
     "createUpdaterArtifacts": true,
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
     "windows": {
       "nsis": {
         "installerHooks": "windows/hooks.nsh"

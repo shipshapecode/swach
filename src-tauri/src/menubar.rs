@@ -85,6 +85,9 @@ pub fn create(app: &AppHandle, welcome: bool, show_on_load: bool) -> tauri::Resu
         .skip_taskbar(true)
         .visible(false)
         .initialization_script(init_script())
+        // Tauri's file-drop handler claims every drag over the window, so
+        // the page never sees the HTML5 drag events that sort palettes.
+        .disable_drag_drop_handler()
         .on_page_load(move |window, payload| {
             if show_on_load && payload.event() == PageLoadEvent::Finished {
                 let app = window.app_handle();

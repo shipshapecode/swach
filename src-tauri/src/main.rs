@@ -180,9 +180,30 @@ pub fn apply_dock_icon(app: &AppHandle, show: bool) {
             tauri::ActivationPolicy::Accessory
         };
         let _ = app.set_activation_policy(policy);
+        #[cfg(debug_assertions)]
+        if show {
+            let _ = app.run_on_main_thread(set_dev_dock_icon);
+        }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, show);
+}
+
+/// `tauri dev` runs a bare binary with no bundle icon, so joining the Dock
+/// shows the generic executable icon. Give it Swach's icon instead.
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn set_dev_dock_icon() {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+
+    const ICON: &[u8] = include_bytes!("../icons/icon.icns");
+    unsafe {
+        let data: *mut AnyObject = msg_send![class!(NSData), dataWithBytes: ICON.as_ptr().cast::<std::ffi::c_void>(), length: ICON.len()];
+        let image: *mut AnyObject = msg_send![class!(NSImage), alloc];
+        let image: *mut AnyObject = msg_send![image, initWithData: data];
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let _: () = msg_send![app, setApplicationIconImage: image];
+    }
 }
 
 /// Opens testem's page in a window with IPC access, so the suite runs against
